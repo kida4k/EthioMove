@@ -67,7 +67,8 @@ def import_bus_feed(db):
         code=route.get("route_short_name") or route["route_id"]
         records.append({"code":code,"name":route.get("route_long_name") or code,
                         "stops":stop_names,"distance_km":distance,
-                        "route_id":route["route_id"],"source":ATTRIBUTION})
+                        "route_id":route["route_id"],"source":ATTRIBUTION,
+                        "shape":coords})
     if not records:raise RuntimeError("No usable bus routes were found in the downloaded GTFS feed.")
     db.replace_gtfs_network(records)
     return {"routes":len(records),"stops":len({s for r in records for s in r["stops"]}),
