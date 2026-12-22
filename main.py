@@ -13,7 +13,7 @@ class EthioMoveApp:
     PAGES=["Overview","Live map","Plan a trip","Routes","Fleet","Fares","Assistant","Analytics","Manage data"]
     def __init__(self,root):
         self.root=root; root.title("EthioMove | Urban Mobility"); root.geometry("1320x820"); root.minsize(1000,680); root.configure(bg=P["bg"])
-        self.db=TransportDB(); self.sim=VehicleSimulator(); self.capacity=CapacityDemo(self.sim.vehicles); self.journeys=JourneyEngine(self.db); self.analytics=Analytics(self.db); self.assistant=Assistant(self.db); self.page="Overview"
+        self.db=TransportDB(); self.sim=VehicleSimulator(self.db.get_vehicles()); self.capacity=CapacityDemo(self.sim.vehicles); self.journeys=JourneyEngine(self.db); self.analytics=Analytics(self.db); self.assistant=Assistant(self.db); self.page="Overview"
         self.style=ttk.Style()
         try:self.style.theme_use("clam")
         except tk.TclError:pass
