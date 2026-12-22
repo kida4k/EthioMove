@@ -1,33 +1,41 @@
 # EthioMove
-**Smart Public Transportation Tracking and Scheduling System — desktop prototype**
+**Smart Public Transportation Tracking and Scheduling System — Python desktop prototype**
 
-EthioMove is a Python/Tkinter demonstration of a possible public-transport information system.
+EthioMove is a school-project demonstration built with Python and Tkinter.
 
-## Current prototype
-- Tkinter desktop dashboard.
-- Sample Addis Ababa stops and route suggestions.
-- Illustrative journey and waiting-time values.
-- Three animated demo vehicles on a schematic route line.
-- Sample passenger-capacity labels.
+## Current features
+- Modern desktop dashboard with a left navigation sidebar.
+- Transport map with a schematic route and animated demo vehicles.
+- Journey planner for the included sample stops.
+- Route directory with illustrative journey and waiting times.
+- Demo vehicle status page.
+- Basic admin overview.
+- Clearly labelled simulated transport data.
 
-## Important limitation
-This version runs entirely on sample data. Vehicle positions are simulated; it does not connect to GPS devices, buses, transport operators, passenger-counting sensors, or live traffic feeds. Waiting times, journey times, and passenger levels are examples, not real predictions.
+## Important limitations
+This is a demonstration, not a live transport service. Vehicle positions are simulated. Stops, routes, waiting times, journey times and passenger levels are illustrative examples. The application does not connect to GPS devices, buses, transport operators, passenger-counting sensors, live traffic, or a real database.
 
 ## Run on Windows
-1. Install Python 3.
-2. Open Command Prompt in this folder.
+1. Download the project files into the same folder.
+2. Open Command Prompt in that folder.
 3. Run:
 
 ```bash
 py main.py
 ```
 
-The application uses Python's standard library; no additional pip packages are required.
+The application uses Python's standard library; no extra pip packages are needed.
 
 ## Project files
-- `main.py` — Tkinter application and dashboard.
-- `routes.py` — sample stops and routes.
-- `gps_simulator.py` — simulated moving vehicle positions.
+- `main.py` — Tkinter interface and application pages.
+- `routes.py` — sample Addis Ababa stops and routes.
+- `gps_simulator.py` — simulated vehicle movement.
 
-## Future development
-A real deployment would require permission from transport operators, GPS hardware or authorized location feeds, reliable communications, validated route data, and privacy safeguards.
+## Possible future improvements
+- Store editable routes and stops in SQLite.
+- Add a permission-based admin editor.
+- Add a map based on verified public geographic data.
+- Connect to authorized real-time location feeds if a transport partner and hardware/data source become available.
+- Add an AI journey assistant using an approved API.
+
+Any real-world deployment would need validated transport data, operator permission, reliable communications, and privacy safeguards.
