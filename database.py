@@ -50,6 +50,10 @@ class TransportDB:
             route_cols = {row[1] for row in con.execute("PRAGMA table_info(routes)")}
             for col, typ in (("route_code", "TEXT"), ("distance_km", "REAL NOT NULL DEFAULT 0"), ("source", "TEXT"), ("shape_json", "TEXT")):
                 if col not in route_cols: con.execute("ALTER TABLE routes ADD COLUMN " + col + " " + typ)
+            # Upgrade older generated labels to the official GTFS route code + vehicle suffix.
+            con.execute("""UPDATE vehicles
+                SET name = route_name || '-' || substr(name, -2)
+                WHERE name LIKE 'Bus %' AND route_name <> ''""")
             if con.execute("SELECT COUNT(*) FROM stops").fetchone()[0] == 0:
                 con.executemany("INSERT INTO stops(name) VALUES(?)", [(s,) for s in SEED_STOPS])
             if con.execute("SELECT COUNT(*) FROM routes").fetchone()[0] == 0:
