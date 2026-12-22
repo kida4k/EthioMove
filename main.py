@@ -5,6 +5,8 @@ from database import TransportDB
 from gps_simulator import VehicleSimulator
 from map_view import AddisMapView
 from mobility import JourneyEngine, CapacityDemo, Analytics, Assistant
+from auth import authenticate, create_first_admin, count_users
+from gtfs_importer import import_bus_feed
 
 P={"bg":"#F3F6FA","white":"#FFFFFF","nav":"#14263D","nav2":"#213D5B","ink":"#192D45","muted":"#738397","line":"#E3EAF2","blue":"#3478F6","teal":"#159783","amber":"#D18B25"}
 FONT="Segoe UI"
@@ -38,7 +40,7 @@ class EthioMoveApp:
         main=tk.Frame(self.root,bg=P["bg"]); main.pack(side="left",fill="both",expand=True)
         top=tk.Frame(main,bg="white",height=62,highlightthickness=1,highlightbackground=P["line"]); top.pack(fill="x"); top.pack_propagate(False)
         tk.Label(top,text="ADDIS ABABA  /  TRANSPORT NETWORK",bg="white",fg=P["muted"],font=(FONT,8,"bold")).pack(side="left",padx=25)
-        tk.Label(top,text="●  DEMO MODE",bg="#E5F6F2",fg=P["teal"],font=(FONT,8,"bold"),padx=10,pady=6).pack(side="right",padx=22)
+        tk.Label(top,text="●  "+self.user["role"].upper(),bg="#E5F6F2",fg=P["teal"],font=(FONT,8,"bold"),padx=10,pady=6).pack(side="right",padx=22)
         tk.Label(main,text="DEMO DATA ONLY — no live GPS, operator, traffic or passenger-counting feed is connected.",bg="#FFF3DC",fg="#805712",font=(FONT,8,"bold"),pady=8).pack(fill="x")
         self.area=tk.Frame(main,bg=P["bg"]); self.area.pack(fill="both",expand=True,padx=26,pady=22)
         tk.Label(main,text="EthioMove student prototype  •  Python + Tkinter + SQLite",bg=P["bg"],fg="#8B9AAC",font=(FONT,8),pady=7).pack(side="bottom")
@@ -94,7 +96,7 @@ class EthioMoveApp:
         tk.Label(note,text="SIMULATION ACTIVE",bg="#E5F6F2",fg=P["teal"],font=(FONT,8,"bold"),padx=9,pady=6).pack(anchor="w",padx=14,pady=12)
         tk.Label(note,text="Vehicle movement is generated locally. The app is not connected to real GPS or transport services.",bg="white",fg=P["muted"],wraplength=205,justify="left",font=(FONT,9)).pack(anchor="w",padx=14,pady=(0,14))
     def map_page(self):
-        self.heading("Addis Ababa map","Real street map tiles from OpenStreetMap, with illustrative EthioMove stops and demo vehicles.")
+        self.heading("Addis Ababa map","Satellite imagery or street-map tiles. Vehicle markers are simulated.")
         p=self.panel(self.area,"Addis Ababa · OpenStreetMap","Map requires an internet connection. Markers and route lines are approximate demonstration data.")
         p.pack(fill="both",expand=True)
         self.addis_map=AddisMapView(p,self.db,self.sim)
@@ -128,7 +130,7 @@ class EthioMoveApp:
         for c,h in zip(cols,heads):t.heading(c,text=h);t.column(c,width=140,anchor="w")
         t.pack(fill="both",expand=True);return frame,t
     def routes_page(self):
-        self.heading("Route directory","Browse routes stored in the local SQLite database.")
+        self.heading("Route directory","GTFS 2026 public bus routes imported from AddisMap + DT4A.")
         f,t=self.tree(self.area,("name","stops","minutes","wait","fare","capacity"),("ROUTE","STOPS","TRAVEL MIN","WAIT MIN","FARE ETB","PASSENGER LEVEL"));f.pack(fill="both",expand=True)
         for r in self.db.get_routes():t.insert("","end",values=(r["name"]," → ".join(r["stops"]),r["minutes"],r["wait"],r["fare"],r["capacity"]))
     def fleet_page(self):
@@ -205,9 +207,9 @@ class EthioMoveApp:
                      anchor="w").pack(fill="x", padx=15, pady=7)
 
     def admin_page(self):
-        self.heading("Manage data","Edit the local demonstration network. Changes persist in ethiomove.db.")
+        self.heading("Manage data","Manage the local GTFS-based network and simulated fleet.")
         bar=tk.Frame(self.area,bg=P["bg"]);bar.pack(fill="x",pady=(0,10))
-        for label,fn in [("＋ Add route",self.route_dialog),("Edit route",self.edit_route),("Delete route",self.delete_route),("＋ Add stop",self.add_stop),("Delete stop",self.delete_stop),("＋ Add vehicle",self.add_vehicle),("Edit vehicle",self.edit_vehicle_admin),("Delete vehicle",self.delete_vehicle_admin)]:ttk.Button(bar,text=label,command=fn).pack(side="left",padx=(0,6))
+        for label,fn in [("Import GTFS 2026",self.import_gtfs),("＋ Add route",self.route_dialog),("Edit route",self.edit_route),("Delete route",self.delete_route),("＋ Add stop",self.add_stop),("Delete stop",self.delete_stop),("＋ Add vehicle",self.add_vehicle),("Edit vehicle",self.edit_vehicle_admin),("Delete vehicle",self.delete_vehicle_admin)]:ttk.Button(bar,text=label,command=fn).pack(side="left",padx=(0,6))
         f,self.admin_tree=self.tree(self.area,("name","stops","minutes","wait","fare","capacity"),("ROUTE","STOPS","TRAVEL","WAIT","FARE ETB","LEVEL"));f.pack(fill="both",expand=True)
         p=self.panel(self.area,"Network stops");p.pack(fill="x",pady=(10,0));self.stop_list=tk.Listbox(p,height=3,exportselection=False,font=(FONT,9),bd=0);self.stop_list.pack(fill="x",padx=12,pady=8);self.refresh_admin()
     def refresh_admin(self):
@@ -291,5 +293,22 @@ class EthioMoveApp:
         if self.page=="Live map" and hasattr(self,"addis_map") and self.addis_map.winfo_exists():self.addis_map.refresh_positions()
         self.sim.advance();self.capacity.advance();self.root.after(900,self._tick)
 
+    def import_gtfs(self):
+        if not messagebox.askyesno("Import GTFS 2026","Replace local route, stop and vehicle records with published GTFS bus data? Two simulated IDs per route will be created."): return
+        try:
+            result=import_bus_feed(self.db)
+            self.sim=VehicleSimulator(self.db.get_vehicles()); self.capacity=CapacityDemo(self.sim.vehicles)
+            self.journeys=JourneyEngine(self.db); self.analytics=Analytics(self.db)
+            messagebox.showinfo("Import complete",str(result["routes"])+" routes, "+str(result["stops"])+" stops, "+str(result["vehicles"])+" simulated vehicles. "+result["attribution"])
+            self.show_page("Manage data")
+        except Exception as ex: messagebox.showerror("GTFS import failed",str(ex))
+
 if __name__=="__main__":
-    root=tk.Tk();app=EthioMoveApp(root);root.mainloop()
+    root=tk.Tk(); root.withdraw()
+    if count_users()==0 and not create_first_admin(root):
+        root.destroy(); raise SystemExit
+    user=authenticate(root)
+    if not user:
+        root.destroy(); raise SystemExit
+    root.deiconify(); app=EthioMoveApp(root); app.user=user
+    root.mainloop()
