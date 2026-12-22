@@ -1,346 +1,206 @@
-"""EthioMove — school-project desktop prototype using Python and Tkinter.
-All transport information and vehicle movements are illustrative demo data.
-"""
-import os
+"""EthioMove polished Tkinter desktop prototype. All transport data is illustrative."""
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
 from database import TransportDB
 from gps_simulator import VehicleSimulator
 
-BG = "#f3f6fa"
-NAVY = "#17324d"
-BLUE = "#2878b5"
-GREEN = "#25845a"
-MUTED = "#718096"
+P={"bg":"#F3F6FA","white":"#FFFFFF","nav":"#14263D","nav2":"#213D5B","ink":"#192D45","muted":"#738397","line":"#E3EAF2","blue":"#3478F6","teal":"#159783","amber":"#D18B25"}
+FONT="Segoe UI"
 
 class EthioMoveApp:
-    def __init__(self, root):
-        self.root = root
-        self.root.title("EthioMove | Smart Transport")
-        self.root.geometry("1240x790")
-        self.root.minsize(980, 660)
-        self.root.configure(bg=BG)
-        self.db = TransportDB()
-        self.simulator = VehicleSimulator()
-        self.active_page = "Dashboard"
-        self._style()
-        self._shell()
-        self.show_page("Dashboard")
-        self._animate()
-
-    def _style(self):
-        style = ttk.Style()
-        try: style.theme_use("clam")
-        except tk.TclError: pass
-        style.configure("Treeview", rowheight=30, font=("Segoe UI", 9))
-        style.configure("Treeview.Heading", font=("Segoe UI", 9, "bold"))
-        style.configure("TButton", padding=7)
-        style.configure("TCombobox", padding=6)
-
+    PAGES=["Overview","Live map","Plan a trip","Routes","Fleet","Fares","Assistant","Manage data"]
+    def __init__(self,root):
+        self.root=root; root.title("EthioMove | Urban Mobility"); root.geometry("1320x820"); root.minsize(1000,680); root.configure(bg=P["bg"])
+        self.db=TransportDB(); self.sim=VehicleSimulator(); self.page="Overview"
+        self.style=ttk.Style()
+        try:self.style.theme_use("clam")
+        except tk.TclError:pass
+        self.style.configure("Treeview",rowheight=34,font=(FONT,9),background="white",fieldbackground="white",foreground=P["ink"])
+        self.style.configure("Treeview.Heading",font=(FONT,9,"bold"),padding=9,background="#EEF3F8",foreground=P["muted"])
+        self.style.configure("TButton",font=(FONT,9,"bold"),padding=8)
+        self._shell(); self.show_page("Overview"); self._tick()
     def _shell(self):
-        header = tk.Frame(self.root, bg=NAVY, height=76)
-        header.pack(fill="x"); header.pack_propagate(False)
-        tk.Label(header, text="EthioMove", bg=NAVY, fg="white",
-                 font=("Segoe UI", 23, "bold")).pack(side="left", padx=22)
-        tk.Label(header, text="SMART PUBLIC TRANSPORT", bg=NAVY, fg="#c9d9e8",
-                 font=("Segoe UI", 9, "bold")).pack(side="left", padx=8, pady=(12,0))
-        tk.Label(header, text="PYTHON DESKTOP PROTOTYPE", bg=NAVY, fg="#c9d9e8",
-                 font=("Segoe UI", 8)).pack(side="right", padx=22)
-        tk.Label(self.root,
-            text="DEMO DATA ONLY  |  Vehicle locations, arrival estimates, fares and passenger levels are illustrative.",
-            bg="#fff1d6", fg="#79520b", font=("Segoe UI", 9, "bold"), pady=8).pack(fill="x")
-        body = tk.Frame(self.root, bg=BG); body.pack(fill="both", expand=True)
-        self.sidebar = tk.Frame(body, bg="#102a43", width=195)
-        self.sidebar.pack(side="left", fill="y"); self.sidebar.pack_propagate(False)
-        tk.Label(self.sidebar, text="MENU", bg="#102a43", fg="#91a9bf",
-                 font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=20, pady=(22,12))
-        self.nav_buttons = {}
-        for name, symbol in [("Dashboard","▦"),("Transport Map","⌖"),("Journey Planner","⇄"),
-                             ("Routes","☷"),("Vehicles","▣"),("Fares","¤"),
-                             ("Assistant","✦"),("Admin","⚙")]:
-            b=tk.Button(self.sidebar,text=f"  {symbol}   {name}",
-                command=lambda p=name:self.show_page(p),anchor="w",relief="flat",bd=0,
-                padx=12,pady=11,bg="#102a43",fg="#e5edf5",
-                activebackground="#254866",activeforeground="white",
-                font=("Segoe UI",10))
-            b.pack(fill="x",padx=9,pady=2); self.nav_buttons[name]=b
-        tk.Label(self.sidebar,text="ETHIOMOVE\nPython + Tkinter + SQLite",
-                 bg="#102a43",fg="#91a9bf",justify="left",
-                 font=("Segoe UI",8)).pack(side="bottom",anchor="w",padx=20,pady=20)
-        self.content=tk.Frame(body,bg=BG)
-        self.content.pack(side="left",fill="both",expand=True,padx=22,pady=20)
-        tk.Label(self.root,text="Student prototype • Not connected to real vehicles, GPS devices or transport operators",
-                 bg=BG,fg="#8291a2",font=("Segoe UI",8),pady=7).pack(fill="x",side="bottom")
-
-    def _clear(self):
-        for child in self.content.winfo_children(): child.destroy()
-
-    def _heading(self,title,subtitle):
-        tk.Label(self.content,text=title,bg=BG,fg=NAVY,font=("Segoe UI",20,"bold")).pack(anchor="w")
-        tk.Label(self.content,text=subtitle,bg=BG,fg=MUTED,font=("Segoe UI",9)).pack(anchor="w",pady=(3,14))
-
-    def _card(self,parent,title,value,color=BLUE):
-        box=tk.Frame(parent,bg="white",padx=15,pady=12,highlightthickness=1,highlightbackground="#e0e7ef")
-        tk.Label(box,text=title.upper(),bg="white",fg=MUTED,font=("Segoe UI",8,"bold")).pack(anchor="w")
-        tk.Label(box,text=value,bg="white",fg=color,font=("Segoe UI",18,"bold")).pack(anchor="w",pady=(5,0))
-        return box
-
-    def show_page(self,page):
-        self.active_page=page
-        for name,b in self.nav_buttons.items():
-            b.configure(bg="#254866" if name==page else "#102a43",fg="white" if name==page else "#e5edf5")
-        self._clear()
-        {"Dashboard":self._dashboard,"Transport Map":self._map_page,
-         "Journey Planner":self._planner,"Routes":self._routes_page,
-         "Vehicles":self._vehicles_page,"Fares":self._fares_page,
-         "Assistant":self._assistant_page,"Admin":self._admin_page}[page]()
-
-    def _draw_map(self,canvas):
-        canvas.delete("all")
-        w=max(canvas.winfo_width(),520); h=max(canvas.winfo_height(),300)
-        canvas.create_text(14,12,text="SCHEMATIC DEMO — NOT A GEOGRAPHIC MAP",anchor="nw",
-                           fill="#8291a2",font=("Segoe UI",8,"bold"))
+        side=tk.Frame(self.root,bg=P["nav"],width=220); side.pack(side="left",fill="y"); side.pack_propagate(False)
+        brand=tk.Frame(side,bg=P["nav"]); brand.pack(fill="x",padx=20,pady=(27,34))
+        tk.Label(brand,text="E",bg=P["blue"],fg="white",font=(FONT,19,"bold"),width=2,pady=3).pack(side="left")
+        tk.Label(brand,text="EthioMove\nURBAN MOBILITY",bg=P["nav"],fg="white",justify="left",font=(FONT,14,"bold")).pack(side="left",padx=10)
+        tk.Label(side,text="WORKSPACE",bg=P["nav"],fg="#8FA5BC",font=(FONT,8,"bold")).pack(anchor="w",padx=22,pady=(0,9))
+        self.nav={}
+        icons=["◫","⌖","⇄","☷","▣","◇","✦","⚙"]
+        for name,ico in zip(self.PAGES,icons):
+            b=tk.Button(side,text=f"  {ico}   {name}",anchor="w",relief="flat",bd=0,bg=P["nav"],fg="#D6E1EC",activebackground=P["nav2"],activeforeground="white",font=(FONT,10),padx=14,pady=12,command=lambda n=name:self.show_page(n))
+            b.pack(fill="x",padx=10,pady=2); self.nav[name]=b
+        foot=tk.Frame(side,bg=P["nav2"],padx=12,pady=12); foot.pack(side="bottom",fill="x",padx=12,pady=16)
+        tk.Label(foot,text="DEMO ENVIRONMENT",bg=P["nav2"],fg="#9BB9D3",font=(FONT,8,"bold")).pack(anchor="w")
+        tk.Label(foot,text="Offline · Sample data",bg=P["nav2"],fg="white",font=(FONT,9)).pack(anchor="w",pady=(5,0))
+        main=tk.Frame(self.root,bg=P["bg"]); main.pack(side="left",fill="both",expand=True)
+        top=tk.Frame(main,bg="white",height=62,highlightthickness=1,highlightbackground=P["line"]); top.pack(fill="x"); top.pack_propagate(False)
+        tk.Label(top,text="ADDIS ABABA  /  TRANSPORT NETWORK",bg="white",fg=P["muted"],font=(FONT,8,"bold")).pack(side="left",padx=25)
+        tk.Label(top,text="●  DEMO MODE",bg="#E5F6F2",fg=P["teal"],font=(FONT,8,"bold"),padx=10,pady=6).pack(side="right",padx=22)
+        tk.Label(main,text="DEMO DATA ONLY — no live GPS, operator, traffic or passenger-counting feed is connected.",bg="#FFF3DC",fg="#805712",font=(FONT,8,"bold"),pady=8).pack(fill="x")
+        self.area=tk.Frame(main,bg=P["bg"]); self.area.pack(fill="both",expand=True,padx=26,pady=22)
+        tk.Label(main,text="EthioMove student prototype  •  Python + Tkinter + SQLite",bg=P["bg"],fg="#8B9AAC",font=(FONT,8),pady=7).pack(side="bottom")
+    def clear(self):
+        for w in self.area.winfo_children():w.destroy()
+    def heading(self,title,sub):
+        tk.Label(self.area,text=title,bg=P["bg"],fg=P["ink"],font=(FONT,22,"bold")).pack(anchor="w")
+        tk.Label(self.area,text=sub,bg=P["bg"],fg=P["muted"],font=(FONT,9)).pack(anchor="w",pady=(4,17))
+    def panel(self,parent,title=None,sub=None):
+        f=tk.Frame(parent,bg="white",highlightthickness=1,highlightbackground=P["line"])
+        if title:
+            tk.Label(f,text=title,bg="white",fg=P["ink"],font=(FONT,11,"bold")).pack(anchor="w",padx=16,pady=(13,2))
+            if sub:tk.Label(f,text=sub,bg="white",fg=P["muted"],font=(FONT,8)).pack(anchor="w",padx=16)
+        return f
+    def show_page(self,name):
+        self.page=name
+        for n,b in self.nav.items():b.configure(bg=P["nav2"] if n==name else P["nav"],fg="white" if n==name else "#D6E1EC")
+        self.clear()
+        {"Overview":self.dashboard,"Live map":self.map_page,"Plan a trip":self.planner,"Routes":self.routes_page,"Fleet":self.fleet_page,"Fares":self.fares_page,"Assistant":self.assistant_page,"Manage data":self.admin_page}[name]()
+    def draw_map(self,cv):
+        cv.delete("all"); w=max(cv.winfo_width(),500); h=max(cv.winfo_height(),280)
+        for x in range(20,w,48):cv.create_line(x,20,x,h-15,fill="#EDF2F7")
+        for y in range(20,h,48):cv.create_line(10,y,w-10,y,fill="#EDF2F7")
+        cv.create_text(14,12,text="SCHEMATIC ROUTE · NOT TO SCALE",anchor="nw",fill="#8495A8",font=(FONT,8,"bold"))
         stops=self.db.get_stops()
-        if len(stops)<2: return
-        y=int(h*.58); xs=[int(45+i*(w-90)/(len(stops)-1)) for i in range(len(stops))]
-        canvas.create_line(xs[0],y,xs[-1],y,fill="#a9bfd1",width=8,capstyle="round")
+        if len(stops)<2:return
+        y=int(h*.56); xs=[int(50+i*(w-100)/(len(stops)-1)) for i in range(len(stops))]
+        cv.create_line(xs[0],y,xs[-1],y,fill="#D7E3F0",width=13,capstyle="round")
+        cv.create_line(xs[0],y,xs[-1],y,fill=P["blue"],width=3)
         for x,s in zip(xs,stops):
-            canvas.create_oval(x-7,y-7,x+7,y+7,fill=BLUE,outline="white",width=2)
-            canvas.create_text(x,y+23,text=s,fill=NAVY,font=("Segoe UI",8,"bold"))
-        for v in self.simulator.vehicles:
-            x=int(45+v["position"]*(w-90))
-            canvas.create_oval(x-10,y-48,x+10,y-28,fill=GREEN,outline="white",width=2)
-            canvas.create_text(x,y-60,text=v["name"],fill=GREEN,font=("Segoe UI",8,"bold"))
-
-    def _dashboard(self):
-        self._heading("Dashboard","An overview of the EthioMove transport demonstration.")
-        routes=self.db.get_routes(); stops=self.db.get_stops()
-        row=tk.Frame(self.content,bg=BG); row.pack(fill="x",pady=(0,16))
-        for title,val,col in [("Sample routes",len(routes),BLUE),("Sample stops",len(stops),GREEN),
-                              ("Demo vehicles",len(self.simulator.vehicles),"#9366bd"),("Data storage","SQLite","#bd7b24")]:
-            self._card(row,title,str(val),col).pack(side="left",fill="x",expand=True,padx=(0,9))
-        columns=tk.Frame(self.content,bg=BG); columns.pack(fill="both",expand=True)
-        left=tk.Frame(columns,bg="white",padx=14,pady=12,highlightthickness=1,highlightbackground="#e0e7ef")
-        left.pack(side="left",fill="both",expand=True,padx=(0,12))
-        tk.Label(left,text="Vehicle movement overview",bg="white",fg=NAVY,font=("Segoe UI",12,"bold")).pack(anchor="w")
-        self.dashboard_canvas=tk.Canvas(left,bg="#fbfdff",height=330,highlightthickness=0)
-        self.dashboard_canvas.pack(fill="both",expand=True,pady=10); self._draw_map(self.dashboard_canvas)
-        side=tk.Frame(columns,bg=BG,width=235); side.pack(side="left",fill="y"); side.pack_propagate(False)
-        self._card(side,"Example waiting time","8 min").pack(fill="x",pady=(0,10))
-        self._card(side,"Example passenger level","Moderate",GREEN).pack(fill="x",pady=(0,10))
-        box=tk.Frame(side,bg="white",padx=13,pady=13); box.pack(fill="x")
-        tk.Label(box,text="QUICK LINKS",bg="white",fg=NAVY,font=("Segoe UI",10,"bold")).pack(anchor="w",pady=(0,8))
-        for label,target in [("Plan a journey","Journey Planner"),("Browse routes","Routes"),("Ask assistant","Assistant")]:
-            ttk.Button(box,text=label,command=lambda p=target:self.show_page(p)).pack(fill="x",pady=4)
-
-    def _map_page(self):
-        self._heading("Transport Map","Sample stops and simulated moving vehicles on a schematic line.")
-        panel=tk.Frame(self.content,bg="white",padx=12,pady=12); panel.pack(fill="both",expand=True)
-        self.map_canvas=tk.Canvas(panel,bg="#fbfdff",highlightthickness=0)
-        self.map_canvas.pack(fill="both",expand=True)
-        self.map_canvas.bind("<Configure>",lambda _e:self._draw_map(self.map_canvas))
-        self._draw_map(self.map_canvas)
-
-    def _planner(self):
-        self._heading("Journey Planner","Select an origin and destination to find available sample routes.")
-        panel=tk.Frame(self.content,bg="white",padx=18,pady=18); panel.pack(fill="x")
-        tk.Label(panel,text="Starting point",bg="white",fg=NAVY,font=("Segoe UI",10,"bold")).grid(row=0,column=0,sticky="w",padx=(0,14))
-        tk.Label(panel,text="Destination",bg="white",fg=NAVY,font=("Segoe UI",10,"bold")).grid(row=0,column=1,sticky="w")
-        stops=self.db.get_stops()
-        self.start_var=tk.StringVar(value=stops[0] if stops else "")
-        self.end_var=tk.StringVar(value=stops[-1] if len(stops)>1 else "")
-        self.start_box=ttk.Combobox(panel,textvariable=self.start_var,values=stops,state="readonly",width=24)
-        self.end_box=ttk.Combobox(panel,textvariable=self.end_var,values=stops,state="readonly",width=24)
-        self.start_box.grid(row=1,column=0,padx=(0,14),pady=8)
-        self.end_box.grid(row=1,column=1,pady=8)
-        ttk.Button(panel,text="Find routes",command=self._find_routes).grid(row=1,column=2,padx=14)
-        self.results=tk.Frame(self.content,bg=BG); self.results.pack(fill="both",expand=True,pady=14)
-        self._find_routes()
-
-    def _find_routes(self):
-        if not hasattr(self,"results") or not self.results.winfo_exists(): return
-        for c in self.results.winfo_children(): c.destroy()
-        start,end=self.start_var.get(),self.end_var.get()
-        found=[]
-        for r in self.db.get_routes():
-            if start in r["stops"] and end in r["stops"] and r["stops"].index(start)<r["stops"].index(end):
-                found.append(r)
-        if not found:
-            tk.Label(self.results,text="No direct sample route found. Try another pair of stops.",
-                     bg=BG,fg=MUTED,font=("Segoe UI",10)).pack(anchor="w"); return
+            cv.create_oval(x-8,y-8,x+8,y+8,fill="white",outline=P["blue"],width=3); cv.create_text(x,y+23,text=s,fill=P["ink"],font=(FONT,8,"bold"))
+        for i,v in enumerate(self.sim.vehicles):
+            x=int(50+v["position"]*(w-100)); yy=y-52-(i%2)*27
+            cv.create_oval(x-10,yy-10,x+10,yy+10,fill=P["teal"],outline="white",width=2); cv.create_text(x,yy-19,text=v["name"],fill=P["teal"],font=(FONT,8,"bold"))
+    def dashboard(self):
+        self.heading("Welcome to EthioMove","An overview of the sample public transportation network.")
+        stats=tk.Frame(self.area,bg=P["bg"]); stats.pack(fill="x",pady=(0,15))
+        vals=[("SAMPLE ROUTES",len(self.db.get_routes()),P["blue"]),("NETWORK STOPS",len(self.db.get_stops()),P["teal"]),("DEMO VEHICLES",len(self.sim.vehicles),"#8065C7"),("DATA MODE","OFFLINE",P["amber"])]
+        for i,(label,value,color) in enumerate(vals):
+            c=tk.Frame(stats,bg="white",highlightthickness=1,highlightbackground=P["line"],padx=15,pady=13)
+            tk.Label(c,text=label,bg="white",fg=P["muted"],font=(FONT,8,"bold")).pack(anchor="w")
+            tk.Label(c,text=str(value),bg="white",fg=color,font=(FONT,21,"bold")).pack(anchor="w",pady=5)
+            c.grid(row=0,column=i,sticky="nsew",padx=(0,10)); stats.grid_columnconfigure(i,weight=1)
+        row=tk.Frame(self.area,bg=P["bg"]); row.pack(fill="both",expand=True)
+        box=self.panel(row,"Network activity","Simulated vehicle positions on a schematic route")
+        box.pack(side="left",fill="both",expand=True,padx=(0,13))
+        self.dashmap=tk.Canvas(box,bg="#FAFCFF",highlightthickness=0); self.dashmap.pack(fill="both",expand=True,padx=10,pady=10); self.draw_map(self.dashmap)
+        right=tk.Frame(row,bg=P["bg"],width=240); right.pack(side="left",fill="y"); right.pack_propagate(False)
+        quick=self.panel(right,"Quick actions"); quick.pack(fill="x",pady=(0,12))
+        for text,page in [("Plan a journey  →","Plan a trip"),("Browse routes  →","Routes"),("Open transport map  →","Live map")]:
+            tk.Button(quick,text=text,anchor="w",bg="white",fg=P["blue"],relief="flat",font=(FONT,9,"bold"),padx=15,pady=11,command=lambda p=page:self.show_page(p)).pack(fill="x")
+        note=self.panel(right,"Prototype status"); note.pack(fill="x")
+        tk.Label(note,text="SIMULATION ACTIVE",bg="#E5F6F2",fg=P["teal"],font=(FONT,8,"bold"),padx=9,pady=6).pack(anchor="w",padx=14,pady=12)
+        tk.Label(note,text="Vehicle movement is generated locally. The app is not connected to real GPS or transport services.",bg="white",fg=P["muted"],wraplength=205,justify="left",font=(FONT,9)).pack(anchor="w",padx=14,pady=(0,14))
+    def map_page(self):
+        self.heading("Transport map","A schematic route with animated demonstration vehicles.")
+        p=self.panel(self.area,"Sample network","Not a geographic street map.")
+        p.pack(fill="both",expand=True); self.mapcv=tk.Canvas(p,bg="#FAFCFF",highlightthickness=0); self.mapcv.pack(fill="both",expand=True,padx=10,pady=10); self.draw_map(self.mapcv)
+    def planner(self):
+        self.heading("Plan your journey","Select an origin and destination to find matching sample routes.")
+        p=self.panel(self.area,"Journey details","Results are calculated from the local route database."); p.pack(fill="x",pady=(0,14))
+        form=tk.Frame(p,bg="white"); form.pack(fill="x",padx=16,pady=15)
+        stops=self.db.get_stops(); self.start=tk.StringVar(value=stops[0] if stops else ""); self.end=tk.StringVar(value=stops[-1] if len(stops)>1 else "")
+        for i,(label,var) in enumerate([("FROM",self.start),("TO",self.end)]):
+            cell=tk.Frame(form,bg="white"); cell.grid(row=0,column=i,sticky="ew",padx=(0,14)); tk.Label(cell,text=label,bg="white",fg=P["muted"],font=(FONT,8,"bold")).pack(anchor="w",pady=(0,5)); ttk.Combobox(cell,textvariable=var,values=stops,state="readonly").pack(fill="x")
+            form.grid_columnconfigure(i,weight=1)
+        ttk.Button(form,text="Find routes",command=self.find_routes).grid(row=0,column=2,padx=5,pady=20)
+        self.results=tk.Frame(self.area,bg=P["bg"]); self.results.pack(fill="both",expand=True); self.find_routes()
+    def find_routes(self):
+        if not hasattr(self,"results") or not self.results.winfo_exists():return
+        for w in self.results.winfo_children():w.destroy()
+        found=[r for r in self.db.get_routes() if self.start.get() in r["stops"] and self.end.get() in r["stops"] and r["stops"].index(self.start.get())<r["stops"].index(self.end.get())]
+        if not found:tk.Label(self.results,text="No direct sample route found. Try another pair of stops.",bg=P["bg"],fg=P["muted"]).pack(anchor="w");return
         for r in found:
-            card=tk.Frame(self.results,bg="white",padx=16,pady=13,highlightthickness=1,highlightbackground="#e0e7ef")
-            card.pack(fill="x",pady=5)
-            tk.Label(card,text=r["name"],bg="white",fg=NAVY,font=("Segoe UI",12,"bold")).pack(anchor="w")
-            tk.Label(card,text="  →  ".join(r["stops"]),bg="white",fg=MUTED,font=("Segoe UI",9)).pack(anchor="w",pady=4)
-            tk.Label(card,text=f'Example journey: {r["minutes"]} min   •   Wait: {r["wait"]} min   •   Fare: {r["fare"]:.2f} ETB   •   Passenger level: {r["capacity"]}',
-                     bg="white",fg=GREEN,font=("Segoe UI",9,"bold")).pack(anchor="w")
-
-    def _tree(self,parent,columns,headings):
-        tree=ttk.Treeview(parent,columns=columns,show="headings")
-        for c,h,w in zip(columns,headings,[max(120,800//len(columns))]*len(columns)):
-            tree.heading(c,text=h); tree.column(c,width=w,anchor="w")
-        return tree
-
-    def _routes_page(self):
-        self._heading("Route Directory","Browse the routes stored in the local SQLite database.")
-        tree=self._tree(self.content,("name","stops","minutes","wait","fare","capacity"),
-                        ("Route","Stops","Journey min","Wait min","Fare ETB","Passenger level"))
+            c=self.panel(self.results); c.pack(fill="x",pady=5); row=tk.Frame(c,bg="white"); row.pack(fill="x",padx=15,pady=13)
+            left=tk.Frame(row,bg="white");left.pack(side="left",fill="x",expand=True)
+            tk.Label(left,text=r["name"],bg="white",fg=P["ink"],font=(FONT,12,"bold")).pack(anchor="w")
+            tk.Label(left,text="  →  ".join(r["stops"]),bg="white",fg=P["muted"],font=(FONT,9)).pack(anchor="w",pady=4)
+            tk.Label(row,text=f'{r["minutes"]} min   •   wait {r["wait"]} min   •   {r["fare"]:.2f} ETB sample',bg="white",fg=P["teal"],font=(FONT,9,"bold")).pack(side="right")
+    def tree(self,parent,cols,heads):
+        frame=tk.Frame(parent,bg="white",highlightthickness=1,highlightbackground=P["line"]); t=ttk.Treeview(frame,columns=cols,show="headings")
+        for c,h in zip(cols,heads):t.heading(c,text=h);t.column(c,width=140,anchor="w")
+        t.pack(fill="both",expand=True);return frame,t
+    def routes_page(self):
+        self.heading("Route directory","Browse routes stored in the local SQLite database.")
+        f,t=self.tree(self.area,("name","stops","minutes","wait","fare","capacity"),("ROUTE","STOPS","TRAVEL MIN","WAIT MIN","FARE ETB","PASSENGER LEVEL"));f.pack(fill="both",expand=True)
+        for r in self.db.get_routes():t.insert("","end",values=(r["name"]," → ".join(r["stops"]),r["minutes"],r["wait"],r["fare"],r["capacity"]))
+    def fleet_page(self):
+        self.heading("Fleet overview","These are simulated software vehicles, not actual public vehicles.")
+        grid=tk.Frame(self.area,bg=P["bg"]);grid.pack(fill="x")
+        for i,v in enumerate(self.sim.vehicles):
+            c=self.panel(grid);c.grid(row=0,column=i,sticky="nsew",padx=(0,10));tk.Label(c,text="● SIMULATED",bg="white",fg=P["teal"],font=(FONT,8,"bold")).pack(anchor="w",padx=15,pady=(14,8));tk.Label(c,text=v["name"],bg="white",fg=P["ink"],font=(FONT,16,"bold")).pack(anchor="w",padx=15);tk.Label(c,text=f'Position: {v["position"]:.0%}',bg="white",fg=P["blue"],font=(FONT,10,"bold")).pack(anchor="w",padx=15,pady=14);grid.grid_columnconfigure(i,weight=1)
+    def fares_page(self):
+        self.heading("Fare guide","Illustrative sample fares. Confirm actual prices with operators.")
         for r in self.db.get_routes():
-            tree.insert("","end",iid=str(r["id"]),values=(r["name"]," → ".join(r["stops"]),r["minutes"],r["wait"],f'{r["fare"]:.2f}',r["capacity"]))
-        tree.pack(fill="both",expand=True,pady=8)
-
-    def _vehicles_page(self):
-        self._heading("Vehicles","The vehicles below are simulated demo entries, not actual public vehicles.")
-        tree=self._tree(self.content,("name","route","position","status"),("Demo vehicle","Sample route","Demo position","Status"))
-        for i,v in enumerate(self.simulator.vehicles):
-            tree.insert("","end",iid=v["name"],values=(v["name"],"Sample route",f'{v["position"]:.0%}',"Simulated"))
-        tree.pack(fill="x",pady=8); self.vehicle_tree=tree
-        tk.Label(self.content,text="Vehicle markers move automatically while the application is open.",
-                 bg=BG,fg=MUTED,font=("Segoe UI",9)).pack(anchor="w",pady=8)
-
-    def _fares_page(self):
-        self._heading("Fare Information","Illustrative sample fares stored with each route. Confirm real fares with operators.")
-        for r in self.db.get_routes():
-            box=tk.Frame(self.content,bg="white",padx=16,pady=12,highlightthickness=1,highlightbackground="#e0e7ef")
-            box.pack(fill="x",pady=5)
-            tk.Label(box,text=r["name"],bg="white",fg=NAVY,font=("Segoe UI",11,"bold")).pack(side="left")
-            tk.Label(box,text=f'{r["fare"]:.2f} ETB (sample)',bg="white",fg=GREEN,font=("Segoe UI",10,"bold")).pack(side="right")
-
-    def _assistant_page(self):
-        self._heading("Journey Assistant","A built-in offline helper for the sample routes. It does not call an online AI service.")
-        panel=tk.Frame(self.content,bg="white",padx=16,pady=16); panel.pack(fill="both",expand=True)
-        self.chat=tk.Text(panel,height=16,wrap="word",state="disabled",font=("Segoe UI",10),bd=0)
-        self.chat.pack(fill="both",expand=True,pady=(0,10))
-        entryrow=tk.Frame(panel,bg="white"); entryrow.pack(fill="x")
-        self.chat_input=tk.Entry(entryrow,font=("Segoe UI",10))
-        self.chat_input.pack(side="left",fill="x",expand=True,padx=(0,8),ipady=7)
-        self.chat_input.bind("<Return>",lambda _e:self._assistant_reply())
-        ttk.Button(entryrow,text="Send",command=self._assistant_reply).pack(side="right")
-        self._chat_add("EthioMove helper","Hello! Ask me about routes, stops, fares, or how to use the journey planner.")
-
-    def _chat_add(self,speaker,text):
-        self.chat.configure(state="normal")
-        self.chat.insert("end",f"{speaker}: {text}\n\n")
-        self.chat.configure(state="disabled"); self.chat.see("end")
-
-    def _assistant_reply(self):
-        question=self.chat_input.get().strip()
-        if not question: return
-        self.chat_input.delete(0,"end"); self._chat_add("You",question)
-        q=question.casefold(); routes=self.db.get_routes()
-        if any(word in q for word in ("fare","price","cost")):
-            answer="Sample fares:\n"+"\n".join(f'{r["name"]}: {r["fare"]:.2f} ETB (illustrative)' for r in routes)
-        elif any(word in q for word in ("route","travel","go","journey","from","to")):
-            answer="Available sample routes:\n"+"\n".join(f'{r["name"]}: {" → ".join(r["stops"])} ({r["minutes"]} min sample journey)' for r in routes)
-        elif "stop" in q:
-            answer="Stops currently in the demo: "+", ".join(self.db.get_stops())
-        elif "wait" in q or "arrival" in q:
-            answer="Waiting-time values are examples only. Open Journey Planner to see the sample wait listed for each route."
-        elif "admin" in q or "add" in q:
-            answer="Open Admin to add or remove sample stops and create, edit, or delete routes."
-        else:
-            answer="I can help with sample routes, stops, fares, waiting-time examples, and the journey planner. Try asking: 'What routes are available?'"
-        self._chat_add("EthioMove helper",answer+"\n\nReminder: all transport data is illustrative, not live.")
-
-    def _admin_page(self):
-        self._heading("Admin Panel","Manage the local demonstration data. Changes are saved in ethiomove.db.")
-        actions=tk.Frame(self.content,bg=BG); actions.pack(fill="x",pady=(0,12))
-        ttk.Button(actions,text="Add route",command=self._route_dialog).pack(side="left",padx=(0,6))
-        ttk.Button(actions,text="Edit selected route",command=self._edit_selected_route).pack(side="left",padx=6)
-        ttk.Button(actions,text="Delete selected route",command=self._delete_selected_route).pack(side="left",padx=6)
-        ttk.Button(actions,text="Add stop",command=self._add_stop).pack(side="left",padx=6)
-        ttk.Button(actions,text="Delete selected stop",command=self._delete_stop).pack(side="left",padx=6)
-        self.admin_routes=self._tree(self.content,("name","stops","minutes","wait","fare","capacity"),
-                         ("Route","Stops","Journey min","Wait min","Fare ETB","Passenger level"))
-        self.admin_routes.pack(fill="both",expand=True)
-        self.admin_stops=tk.Listbox(self.content,height=4,font=("Segoe UI",9),exportselection=False)
-        self.admin_stops.pack(fill="x",pady=(10,0))
-        self._refresh_admin()
-
-    def _refresh_admin(self):
-        if not hasattr(self,"admin_routes") or not self.admin_routes.winfo_exists(): return
-        for item in self.admin_routes.get_children(): self.admin_routes.delete(item)
-        for r in self.db.get_routes():
-            self.admin_routes.insert("","end",iid=str(r["id"]),values=(r["name"]," → ".join(r["stops"]),r["minutes"],r["wait"],f'{r["fare"]:.2f}',r["capacity"]))
-        self.admin_stops.delete(0,"end")
-        for s in self.db.get_stops(): self.admin_stops.insert("end",s)
-
-    def _route_dialog(self,route=None):
-        win=tk.Toplevel(self.root); win.title("Edit route" if route else "Add route")
-        win.transient(self.root); win.grab_set(); win.configure(bg=BG); win.resizable(False,False)
-        fields={}
-        labels=[("Route name","name"),("Stops in order (comma separated)","stops"),
-                ("Journey minutes","minutes"),("Waiting minutes","wait"),
-                ("Passenger level (Available/Moderate/Busy)","capacity"),("Sample fare (ETB)","fare")]
-        defaults={"name":route["name"] if route else "",
-                  "stops":", ".join(route["stops"]) if route else "",
-                  "minutes":str(route["minutes"]) if route else "30",
-                  "wait":str(route["wait"]) if route else "5",
-                  "capacity":route["capacity"] if route else "Moderate",
-                  "fare":str(route["fare"]) if route else "20"}
-        for i,(label,key) in enumerate(labels):
-            tk.Label(win,text=label,bg=BG,fg=NAVY,font=("Segoe UI",9,"bold")).grid(row=i,column=0,sticky="w",padx=14,pady=6)
-            ent=tk.Entry(win,width=38); ent.insert(0,defaults[key]); ent.grid(row=i,column=1,padx=14,pady=6)
-            fields[key]=ent
+            c=self.panel(self.area);c.pack(fill="x",pady=5);tk.Label(c,text=r["name"],bg="white",fg=P["ink"],font=(FONT,10,"bold")).pack(side="left",padx=15,pady=14);tk.Label(c,text=f'{r["fare"]:.2f} ETB · SAMPLE',bg="white",fg=P["teal"],font=(FONT,10,"bold")).pack(side="right",padx=15)
+    def assistant_page(self):
+        self.heading("Journey assistant","Offline helper using built-in responses, not a connected generative AI model.")
+        p=self.panel(self.area,"Chat with EthioMove");p.pack(fill="both",expand=True)
+        self.chat=tk.Text(p,wrap="word",state="disabled",font=(FONT,10),bg="#FAFCFE",bd=0,padx=15,pady=12);self.chat.pack(fill="both",expand=True,padx=10,pady=10)
+        row=tk.Frame(p,bg="white");row.pack(fill="x",padx=12,pady=(0,12));self.entry=tk.Entry(row,font=(FONT,10));self.entry.pack(side="left",fill="x",expand=True,ipady=9,padx=(0,8));self.entry.bind("<Return>",lambda e:self.reply());ttk.Button(row,text="Send",command=self.reply).pack(side="right")
+        self.add_chat("EthioMove","Hello! Ask about sample routes, stops, fares or journey planning.")
+    def add_chat(self,who,msg):
+        self.chat.configure(state="normal");self.chat.insert("end",who+"\n"+msg+"\n\n");self.chat.configure(state="disabled");self.chat.see("end")
+    def reply(self):
+        q=self.entry.get().strip()
+        if not q:return
+        self.entry.delete(0,"end");self.add_chat("YOU",q);s=q.lower();rs=self.db.get_routes()
+        if any(k in s for k in ("fare","price","cost")):a="Sample fares:\n"+"\n".join(f'{r["name"]}: {r["fare"]:.2f} ETB' for r in rs)
+        elif "stop" in s:a="Demo stops: "+", ".join(self.db.get_stops())
+        elif any(k in s for k in ("route","travel","journey","go")):a="Sample routes:\n"+"\n".join(f'{r["name"]}: {" → ".join(r["stops"])}' for r in rs)
+        else:a="I can help with sample routes, stops, fares and journey planning. Try asking: Which routes are available?"
+        self.add_chat("ETHIOMOVE",a+"\n\nReminder: all transport data is illustrative, not live.")
+    def admin_page(self):
+        self.heading("Manage data","Edit the local demonstration network. Changes persist in ethiomove.db.")
+        bar=tk.Frame(self.area,bg=P["bg"]);bar.pack(fill="x",pady=(0,10))
+        for label,fn in [("＋ Add route",self.route_dialog),("Edit route",self.edit_route),("Delete route",self.delete_route),("＋ Add stop",self.add_stop),("Delete stop",self.delete_stop)]:ttk.Button(bar,text=label,command=fn).pack(side="left",padx=(0,6))
+        f,self.admin_tree=self.tree(self.area,("name","stops","minutes","wait","fare","capacity"),("ROUTE","STOPS","TRAVEL","WAIT","FARE ETB","LEVEL"));f.pack(fill="both",expand=True)
+        p=self.panel(self.area,"Network stops");p.pack(fill="x",pady=(10,0));self.stop_list=tk.Listbox(p,height=3,exportselection=False,font=(FONT,9),bd=0);self.stop_list.pack(fill="x",padx=12,pady=8);self.refresh_admin()
+    def refresh_admin(self):
+        if not hasattr(self,"admin_tree") or not self.admin_tree.winfo_exists():return
+        for x in self.admin_tree.get_children():self.admin_tree.delete(x)
+        for r in self.db.get_routes():self.admin_tree.insert("","end",iid=str(r["id"]),values=(r["name"]," → ".join(r["stops"]),r["minutes"],r["wait"],r["fare"],r["capacity"]))
+        self.stop_list.delete(0,"end")
+        for s in self.db.get_stops():self.stop_list.insert("end",s)
+    def route_dialog(self,r=None):
+        w=tk.Toplevel(self.root);w.title("Edit route" if r else "Add route");w.configure(bg=P["bg"]);w.transient(self.root);w.grab_set();fields={}
+        defaults={"name":r["name"] if r else "","stops":", ".join(r["stops"]) if r else "","minutes":str(r["minutes"]) if r else "30","wait":str(r["wait"]) if r else "5","capacity":r["capacity"] if r else "Moderate","fare":str(r["fare"]) if r else "20"}
+        for i,(label,key) in enumerate([("Route name","name"),("Stops (comma separated)","stops"),("Journey minutes","minutes"),("Waiting minutes","wait"),("Passenger level","capacity"),("Sample fare ETB","fare")]):
+            tk.Label(w,text=label,bg=P["bg"],fg=P["ink"],font=(FONT,9,"bold")).grid(row=i,column=0,padx=12,pady=7,sticky="w");e=tk.Entry(w,width=32);e.insert(0,defaults[key]);e.grid(row=i,column=1,padx=12,pady=7);fields[key]=e
         def save():
             try:
-                stops=[s.strip() for s in fields["stops"].get().split(",") if s.strip()]
-                known=self.db.get_stops()
-                missing=[s for s in stops if s not in known]
-                if missing: raise ValueError("Add these stops in Admin first: "+", ".join(missing))
-                self.db.save_route(route["id"] if route else None,fields["name"].get(),stops,
-                    int(fields["minutes"].get()),int(fields["wait"].get()),
-                    fields["capacity"].get().strip() or "Unknown",float(fields["fare"].get()))
-                win.destroy(); self._refresh_admin()
-            except (ValueError,Exception) as exc:
-                messagebox.showerror("Cannot save route",str(exc),parent=win)
-        ttk.Button(win,text="Save route",command=save).grid(row=len(labels),column=1,sticky="e",padx=14,pady=12)
-
-    def _selected_route(self):
-        selection=self.admin_routes.selection()
-        if not selection:
-            messagebox.showinfo("Select a route","Choose a route from the table first."); return None
-        rid=int(selection[0])
-        return next((r for r in self.db.get_routes() if r["id"]==rid),None)
-
-    def _edit_selected_route(self):
-        r=self._selected_route()
-        if r: self._route_dialog(r)
-
-    def _delete_selected_route(self):
-        r=self._selected_route()
-        if r and messagebox.askyesno("Confirm deletion",f'Delete route "{r["name"]}"?'):
-            self.db.delete_route(r["id"]); self._refresh_admin()
-
-    def _add_stop(self):
-        name=simpledialog.askstring("Add stop","Enter the new stop name:",parent=self.root)
-        if name:
-            try: self.db.add_stop(name); self._refresh_admin()
-            except Exception as exc: messagebox.showerror("Cannot add stop",str(exc))
-
-    def _delete_stop(self):
-        selection=self.admin_stops.curselection()
-        if not selection:
-            messagebox.showinfo("Select a stop","Choose a stop from the list first."); return
-        name=self.admin_stops.get(selection[0])
-        if messagebox.askyesno("Confirm deletion",f'Delete stop "{name}"?'):
-            try: self.db.delete_stop(name); self._refresh_admin()
-            except Exception as exc: messagebox.showerror("Cannot delete stop",str(exc))
-
-    def _animate(self):
-        if self.active_page=="Dashboard" and hasattr(self,"dashboard_canvas"):
-            self._draw_map(self.dashboard_canvas)
-        if self.active_page=="Transport Map" and hasattr(self,"map_canvas"):
-            self._draw_map(self.map_canvas)
-        if self.active_page=="Vehicles" and hasattr(self,"vehicle_tree"):
-            for v in self.simulator.vehicles:
-                if self.vehicle_tree.exists(v["name"]):
-                    self.vehicle_tree.item(v["name"],values=(v["name"],"Sample route",f'{v["position"]:.0%}',"Simulated"))
-        self.simulator.advance()
-        self.root.after(900,self._animate)
+                stops=[x.strip() for x in fields["stops"].get().split(",") if x.strip()]
+                missing=[x for x in stops if x.casefold() not in [s.casefold() for s in self.db.get_stops()]]
+                if missing:raise ValueError("Add these stops first: "+", ".join(missing))
+                self.db.save_route(r["id"] if r else None,fields["name"].get(),stops,int(fields["minutes"].get()),int(fields["wait"].get()),fields["capacity"].get(),float(fields["fare"].get()));w.destroy();self.refresh_admin()
+            except Exception as ex:messagebox.showerror("Cannot save route",str(ex),parent=w)
+        ttk.Button(w,text="Save route",command=save).grid(row=6,column=1,padx=12,pady=12,sticky="e")
+    def selected_route(self):
+        sel=self.admin_tree.selection()
+        if not sel:messagebox.showinfo("Select route","Choose a route first.");return None
+        return next((r for r in self.db.get_routes() if r["id"]==int(sel[0])),None)
+    def edit_route(self):
+        r=self.selected_route()
+        if r:self.route_dialog(r)
+    def delete_route(self):
+        r=self.selected_route()
+        if r and messagebox.askyesno("Confirm",f'Delete {r["name"]}?'):self.db.delete_route(r["id"]);self.refresh_admin()
+    def add_stop(self):
+        s=simpledialog.askstring("Add stop","Enter stop name:",parent=self.root)
+        if s:
+            try:self.db.add_stop(s);self.refresh_admin()
+            except Exception as ex:messagebox.showerror("Cannot add stop",str(ex))
+    def delete_stop(self):
+        sel=self.stop_list.curselection()
+        if not sel:messagebox.showinfo("Select stop","Choose a stop first.");return
+        s=self.stop_list.get(sel[0])
+        if messagebox.askyesno("Confirm",f"Delete {s}?"):
+            try:self.db.delete_stop(s);self.refresh_admin()
+            except Exception as ex:messagebox.showerror("Cannot delete stop",str(ex))
+    def _tick(self):
+        if self.page=="Overview" and hasattr(self,"dashmap") and self.dashmap.winfo_exists():self.draw_map(self.dashmap)
+        if self.page=="Live map" and hasattr(self,"mapcv") and self.mapcv.winfo_exists():self.draw_map(self.mapcv)
+        self.sim.advance();self.root.after(900,self._tick)
 
 if __name__=="__main__":
-    root=tk.Tk()
-    app=EthioMoveApp(root)
-    root.mainloop()
+    root=tk.Tk();app=EthioMoveApp(root);root.mainloop()
