@@ -193,7 +193,7 @@ class EthioMoveApp:
         route=simpledialog.askstring("Assign route","Enter one of these route names:\n"+", ".join(routes),initialvalue=routes[0],parent=self.root)
         if not route:return
         if route not in routes:messagebox.showerror("Invalid route","Choose a route from the current route directory."); return
-        try:self.db.save_vehicle(None,name,route); messagebox.showinfo("Vehicle saved","Vehicle added to the local fleet database.")
+        try:self.db.save_vehicle(None,name,route); messagebox.showinfo("Vehicle saved","Vehicle added to SQLite. Restart the app to refresh simulated vehicles and map markers.")
         except Exception as ex:messagebox.showerror("Cannot add vehicle",str(ex))
     def edit_vehicle_admin(self):
         vehicles=self.db.get_vehicles()
@@ -218,7 +218,7 @@ class EthioMoveApp:
         names=[v["name"] for v in vehicles]
         name=simpledialog.askstring("Delete vehicle","Enter vehicle name:\n"+", ".join(names),parent=self.root)
         if name and name in names and messagebox.askyesno("Confirm","Delete "+name+"?"):
-            self.db.delete_vehicle(name); messagebox.showinfo("Fleet","Vehicle removed from the database. Simulator demo markers remain illustrative.")
+            self.db.delete_vehicle(name); messagebox.showinfo("Fleet","Vehicle removed from SQLite. Restart the app to refresh simulated vehicles and map markers.")
 
     def selected_route(self):
         sel=self.admin_tree.selection()
