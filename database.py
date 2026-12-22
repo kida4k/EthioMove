@@ -105,3 +105,18 @@ class TransportDB:
             return [{"name":r[0], "route":r[1], "status":r[2]}
                     for r in con.execute("SELECT name,route_name,status FROM vehicles ORDER BY name")]
 
+    def save_vehicle(self, old_name, name, route_name, status="Simulated"):
+        name=name.strip()
+        if not name or not route_name:
+            raise ValueError("Vehicle name and route are required.")
+        with self.connect() as con:
+            if old_name:
+                con.execute("UPDATE vehicles SET name=?,route_name=?,status=? WHERE name=?",
+                            (name,route_name,status,old_name))
+            else:
+                con.execute("INSERT INTO vehicles(name,route_name,status) VALUES(?,?,?)",
+                            (name,route_name,status))
+
+    def delete_vehicle(self, name):
+        with self.connect() as con:
+            con.execute("DELETE FROM vehicles WHERE name=?", (name,))
