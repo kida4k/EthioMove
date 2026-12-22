@@ -4,11 +4,13 @@
 EthioMove is a desktop demonstration built with Python, Tkinter and SQLite. It is inspired by public-transit journey-planning systems, but uses its own implementation and sample data.
 
 ## Features
-- Dashboard with project statistics and a schematic vehicle display.
-- Transport map with animated simulated vehicles.
+- Redesigned desktop dashboard with a dark navigation rail, clean header, status indicators, and summary cards.
+- Schematic transport map with animated simulated vehicle markers.
+- Dedicated pages for journey planning, routes, fleet, fares, assistant, and data management.
+
 - Journey planner that searches the included sample routes.
 - Route directory.
-- Vehicle demonstration page.
+
 - Fare information page with illustrative sample fares.
 - Offline journey assistant for common questions about the sample data.
 - Admin panel to add/edit/delete sample routes and add/delete stops.
