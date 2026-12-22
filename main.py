@@ -13,7 +13,8 @@ FONT="Segoe UI"
 
 class EthioMoveApp:
     PAGES=["Overview","Live map","Plan a trip","Routes","Fleet","Fares","Assistant","Analytics","Manage data"]
-    def __init__(self,root):
+    def __init__(self,root,user=None):
+        self.user=user or {'role':'user','full_name':'Passenger'}
         self.root=root; root.title("EthioMove | Urban Mobility"); root.geometry("1320x820"); root.minsize(1000,680); root.configure(bg=P["bg"])
         self.db=TransportDB(); self.sim=VehicleSimulator(self.db.get_vehicles()); self.capacity=CapacityDemo(self.sim.vehicles); self.journeys=JourneyEngine(self.db); self.analytics=Analytics(self.db); self.assistant=Assistant(self.db); self.page="Overview"
         self.style=ttk.Style()
@@ -310,5 +311,5 @@ if __name__=="__main__":
     user=authenticate(root)
     if not user:
         root.destroy(); raise SystemExit
-    root.deiconify(); app=EthioMoveApp(root); app.user=user
+    root.deiconify(); app=EthioMoveApp(root,user)
     root.mainloop()
