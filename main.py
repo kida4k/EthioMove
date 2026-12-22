@@ -192,6 +192,7 @@ class EthioMoveApp:
         if not name:return
         route=simpledialog.askstring("Assign route","Enter one of these route names:\n"+", ".join(routes),initialvalue=routes[0],parent=self.root)
         if not route:return
+        if route not in routes:messagebox.showerror("Invalid route","Choose a route from the current route directory."); return
         try:self.db.save_vehicle(None,name,route); messagebox.showinfo("Vehicle saved","Vehicle added to the local fleet database.")
         except Exception as ex:messagebox.showerror("Cannot add vehicle",str(ex))
     def edit_vehicle_admin(self):
