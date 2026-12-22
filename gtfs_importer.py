@@ -2,6 +2,7 @@
 The GTFS source is downloaded from Dandii's public repository at user request.
 """
 import csv, io, math, urllib.request
+from pathlib import Path
 BASE="https://raw.githubusercontent.com/rabira-hierpa/dandii/main/data/gtfs-2026/combined/"
 FILES=("routes.txt","stops.txt","trips.txt","stop_times.txt","shapes.txt")
 ATTRIBUTION="Source: AddisMap + Digital Transport for Africa (DT4A), GTFS 2026, via Dandii. Verify upstream data terms before redistribution."
@@ -11,7 +12,12 @@ def _download(name):
     with urllib.request.urlopen(req,timeout=60) as response:return response.read().decode("utf-8-sig")
 
 def _rows(name):
-    return csv.DictReader(io.StringIO(_download(name)))
+    # Prefer the user's local GTFS copy; use the online source only as a fallback.
+    local_file = Path(__file__).resolve().parent / "data" / "gtfs-2026" / "combined" / name
+    if local_file.is_file():
+        with local_file.open("r", encoding="utf-8-sig", newline="") as stream:
+            return list(csv.DictReader(stream))
+    return list(csv.DictReader(io.StringIO(_download(name))))
 
 def _distance(points):
     total=0.0
