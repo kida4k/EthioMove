@@ -36,7 +36,7 @@ class TransportDB:
                 wait_minutes INTEGER NOT NULL,
                 capacity TEXT NOT NULL,
                 fare REAL NOT NULL DEFAULT 0,
-                route_code TEXT, distance_km REAL NOT NULL DEFAULT 0, source TEXT
+                route_code TEXT, distance_km REAL NOT NULL DEFAULT 0, source TEXT, shape_json TEXT
             )""")
             con.execute("""CREATE TABLE IF NOT EXISTS vehicles (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -48,7 +48,7 @@ class TransportDB:
             for col, typ in (("latitude", "REAL"), ("longitude", "REAL")):
                 if col not in stop_cols: con.execute("ALTER TABLE stops ADD COLUMN " + col + " " + typ)
             route_cols = {row[1] for row in con.execute("PRAGMA table_info(routes)")}
-            for col, typ in (("route_code", "TEXT"), ("distance_km", "REAL NOT NULL DEFAULT 0"), ("source", "TEXT")):
+            for col, typ in (("route_code", "TEXT"), ("distance_km", "REAL NOT NULL DEFAULT 0"), ("source", "TEXT"), ("shape_json", "TEXT")):
                 if col not in route_cols: con.execute("ALTER TABLE routes ADD COLUMN " + col + " " + typ)
             if con.execute("SELECT COUNT(*) FROM stops").fetchone()[0] == 0:
                 con.executemany("INSERT INTO stops(name) VALUES(?)", [(s,) for s in SEED_STOPS])
@@ -84,9 +84,9 @@ class TransportDB:
 
     def get_routes(self):
         with self.connect() as con:
-            rows = con.execute("SELECT id,name,stops_json,minutes,wait_minutes,capacity,fare,route_code,distance_km,source FROM routes ORDER BY name").fetchall()
+            rows = con.execute("SELECT id,name,stops_json,minutes,wait_minutes,capacity,fare,route_code,distance_km,source,shape_json FROM routes ORDER BY name").fetchall()
         return [{"id":r[0], "name":r[1], "stops":json.loads(r[2]), "minutes":r[3],
-                 "wait":r[4], "capacity":r[5], "fare":r[6], "code":r[7] or "", "distance_km":r[8] or 0, "source":r[9] or ""} for r in rows]
+                 "wait":r[4], "capacity":r[5], "fare":r[6], "code":r[7] or "", "distance_km":r[8] or 0, "source":r[9] or "", "shape":json.loads(r[10]) if r[10] else []} for r in rows]
 
     def save_route(self, route_id, name, stops, minutes, wait, capacity, fare):
         name = name.strip()
@@ -137,6 +137,6 @@ class TransportDB:
                 for stop in r['stops']:
                     if stop.casefold() not in seen:
                         seen.add(stop.casefold()); con.execute('INSERT INTO stops(name) VALUES(?)',(stop,))
-                con.execute('INSERT INTO routes(name,stops_json,minutes,wait_minutes,capacity,fare,route_code,distance_km,source) VALUES(?,?,?,?,?,?,?,?,?)',(r['name'],json.dumps(r['stops'],ensure_ascii=False),max(5,round(r['distance_km']*3)),5,'Unverified',0,r['code'],r['distance_km'],r['source']))
+                con.execute('INSERT INTO routes(name,stops_json,minutes,wait_minutes,capacity,fare,route_code,distance_km,source,shape_json) VALUES(?,?,?,?,?,?,?,?,?,?)',(r['name'],json.dumps(r['stops'],ensure_ascii=False),max(5,round(r['distance_km']*3)),5,'Unverified',0,r['code'],r['distance_km'],r['source'],json.dumps(r.get('shape',[]))))
                 for suffix in ('01','02'):
-                    con.execute('INSERT INTO vehicles(name,route_name,status) VALUES(?,?,?)',(r['code']+'-SIM-'+suffix,r['code'],'Simulated'))
+                    con.execute('INSERT INTO vehicles(name,route_name,status) VALUES(?,?,?)',('Bus '+r['code']+'-'+suffix,r['code'],'Simulated'))
