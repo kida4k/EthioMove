@@ -43,7 +43,7 @@ The app creates `ethiomove.db` automatically on first launch. The Addis Ababa st
 - `requirements.txt` — third-party map widget dependency.
 
 ## Important limitations
-This is a school-project prototype, not a live transport service. Stops, routes, fares, journey times, waiting times, passenger levels and vehicle positions are sample/demo data. The Overview map remains schematic; the Live Map page displays OpenStreetMap street tiles when internet access is available. Stop coordinates and vehicle paths on the map are approximate demo data, not verified public-transport stop locations or live vehicle positions. The assistant works offline with simple built-in responses; it is not a connected generative-AI model. The app does not connect to real GPS devices, buses, transport operators, passenger-counting sensors, live traffic, or a real-time public transport feed.
+This is a school-project prototype, not a live transport service. Stops, routes, fares, journey times, waiting times, passenger levels and vehicle positions are sample/demo data. The Overview map remains schematic; the Live Map page displays OpenStreetMap street tiles when internet access is available. Stop coordinates and vehicle paths on the map are approximate demo data, not verified public-transport stop locations or live vehicle positions. The assistant works offline with built-in responses. Optional AI mode can be enabled by setting `OPENAI_API_KEY` before starting the app; `ETHIOMOVE_AI_MODEL` and `ETHIOMOVE_AI_ENDPOINT` can optionally override the model and compatible API endpoint. Keep the key private and never commit it to GitHub. The AI assistant can only be used when an appropriate API key and internet connection are available. The app does not connect to real GPS devices, buses, transport operators, passenger-counting sensors, live traffic, or a real-time public transport feed.
 
 A real deployment would require verified route and fare data, operator permission, authorized GPS/location feeds or hardware, reliable communications, privacy safeguards, and further testing.
 
@@ -54,3 +54,20 @@ A real deployment would require verified route and fare data, operator permissio
 4. Browse Routes and Fares.
 5. Ask the Assistant about available routes.
 6. Open Admin, add a sample stop, create a route using that stop, and restart the app to demonstrate SQLite persistence.
+
+## Optional AI assistant setup (Windows Command Prompt)
+Set a key only in your local terminal session, then launch the app:
+
+```bat
+set OPENAI_API_KEY=your_private_key
+py main.py
+```
+
+Do not paste your key into source code, screenshots, README files or GitHub. If no key is configured, the built-in offline assistant remains available.
+
+## Upgrade notes
+- Journey search treats each route as travelling in the listed stop order. Reverse-direction service is not assumed.
+- Transfer, wait, travel-time and fare calculations are estimates derived from sample route values.
+- Passenger occupancy changes are random-like local simulation values and are not measured.
+- Analytics summarize this prototype's local data; they are not operational transport statistics.
+- Fleet administration stores vehicle records in SQLite. The moving map markers remain a separate demonstration simulator.
