@@ -139,4 +139,4 @@ class TransportDB:
                         seen.add(stop.casefold()); con.execute('INSERT INTO stops(name) VALUES(?)',(stop,))
                 con.execute('INSERT INTO routes(name,stops_json,minutes,wait_minutes,capacity,fare,route_code,distance_km,source,shape_json) VALUES(?,?,?,?,?,?,?,?,?,?)',(r['name'],json.dumps(r['stops'],ensure_ascii=False),max(5,round(r['distance_km']*3)),5,'Unverified',0,r['code'],r['distance_km'],r['source'],json.dumps(r.get('shape',[]))))
                 for suffix in ('01','02'):
-                    con.execute('INSERT INTO vehicles(name,route_name,status) VALUES(?,?,?)',('Bus '+r['code']+'-'+suffix,r['code'],'Simulated'))
+                    con.execute('INSERT INTO vehicles(name,route_name,status) VALUES(?,?,?)',(r['code']+'-'+suffix,r['code'],'Simulated'))
