@@ -16,7 +16,16 @@ class EthioMoveApp:
     def __init__(self,root,user=None):
         self.user=user or {'role':'user','full_name':'Passenger'}
         self.root=root; root.title("EthioMove | Urban Mobility"); root.geometry("1320x820"); root.minsize(1000,680); root.configure(bg=P["bg"])
-        self.db=TransportDB(); self.sim=VehicleSimulator(self.db.get_vehicles()); self.capacity=CapacityDemo(self.sim.vehicles); self.journeys=JourneyEngine(self.db); self.analytics=Analytics(self.db); self.assistant=Assistant(self.db); self.page="Overview"
+        self.db=TransportDB()
+        # Import the local GTFS network automatically on first launch after the files are added.
+        # Preserve an existing GTFS import so manual admin edits are not overwritten on every start.
+        try:
+            if not any(route.get("source") for route in self.db.get_routes()):
+                import_result = import_bus_feed(self.db)
+                print("GTFS import complete:", import_result)
+        except Exception as exc:
+            print("GTFS auto-import skipped:", exc)
+        self.sim=VehicleSimulator(self.db.get_vehicles()); self.capacity=CapacityDemo(self.sim.vehicles); self.journeys=JourneyEngine(self.db); self.analytics=Analytics(self.db); self.assistant=Assistant(self.db); self.page="Overview"
         self.style=ttk.Style()
         try:self.style.theme_use("clam")
         except tk.TclError:pass
