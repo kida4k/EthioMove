@@ -202,7 +202,7 @@ class EthioMoveApp:
             except Exception as ex:messagebox.showerror("Cannot delete stop",str(ex))
     def _tick(self):
         if self.page=="Overview" and hasattr(self,"dashmap") and self.dashmap.winfo_exists():self.draw_map(self.dashmap)
-        if self.page=="Live map" and hasattr(self,"mapcv") and self.mapcv.winfo_exists():self.draw_map(self.mapcv)
+        if self.page=="Live map" and hasattr(self,"addis_map") and self.addis_map.winfo_exists():self.addis_map.refresh_positions()
         self.sim.advance();self.root.after(900,self._tick)
 
 if __name__=="__main__":
