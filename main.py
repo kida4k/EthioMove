@@ -1,5 +1,6 @@
 """EthioMove Addis Ababa public transport desktop prototype."""
 import tkinter as tk
+import customtkinter as ctk
 from tkinter import ttk, messagebox, simpledialog
 from database import TransportDB
 from gps_simulator import VehicleSimulator
@@ -15,7 +16,7 @@ class EthioMoveApp:
     PAGES=["Overview","Live map","Plan a trip","Routes","Fleet","Fares","Assistant","Analytics","Manage data"]
     def __init__(self,root,user=None):
         self.user=user or {'role':'user','full_name':'Passenger'}
-        self.root=root; root.title("EthioMove | Urban Mobility"); root.geometry("1320x820"); root.minsize(1000,680); root.configure(bg=P["bg"])
+        self.root=root; root.title("EthioMove | Urban Mobility"); root.geometry("1380x860"); root.minsize(1100,720); root.configure(fg_color=P["bg"])
         self.db=TransportDB()
         # Import the local GTFS network automatically on first launch after the files are added.
         # Preserve an existing GTFS import so manual admin edits are not overwritten on every start.
@@ -34,42 +35,77 @@ class EthioMoveApp:
         self.style.configure("TButton",font=(FONT,9,"bold"),padding=8)
         self._shell(); self.show_page("Overview"); self._tick()
     def _shell(self):
-        side=tk.Frame(self.root,bg=P["nav"],width=220); side.pack(side="left",fill="y"); side.pack_propagate(False)
-        brand=tk.Frame(side,bg=P["nav"]); brand.pack(fill="x",padx=20,pady=(27,34))
-        tk.Label(brand,text="E",bg=P["blue"],fg="white",font=(FONT,19,"bold"),width=2,pady=3).pack(side="left")
-        tk.Label(brand,text="EthioMove\nURBAN MOBILITY",bg=P["nav"],fg="white",justify="left",font=(FONT,14,"bold")).pack(side="left",padx=10)
-        tk.Label(side,text="WORKSPACE",bg=P["nav"],fg="#8FA5BC",font=(FONT,8,"bold")).pack(anchor="w",padx=22,pady=(0,9))
+        side=ctk.CTkFrame(self.root,fg_color=P["nav"],corner_radius=0,width=238)
+        side.pack(side="left",fill="y"); side.pack_propagate(False)
+        brand=ctk.CTkFrame(side,fg_color="transparent")
+        brand.pack(fill="x",padx=20,pady=(28,34))
+        ctk.CTkLabel(brand,text="E",width=42,height=42,corner_radius=13,
+                     fg_color=P["blue"],text_color="white",
+                     font=ctk.CTkFont(family=FONT,size=22,weight="bold")).pack(side="left")
+        ctk.CTkLabel(brand,text="EthioMove\nURBAN MOBILITY",justify="left",
+                     text_color="white",font=ctk.CTkFont(family=FONT,size=15,weight="bold")
+                     ).pack(side="left",padx=12)
+        ctk.CTkLabel(side,text="WORKSPACE",text_color="#8FA5BC",
+                     font=ctk.CTkFont(family=FONT,size=10,weight="bold")
+                     ).pack(anchor="w",padx=22,pady=(0,10))
         self.nav={}
-        icons=["◫","⌖","⇄","☷","▣","◇","✦","▤","⚙"]
-        visible_pages = self.PAGES if self.user.get('role') == 'admin' else [p for p in self.PAGES if p != 'Manage data']
+        icons=["⌂","⌖","⇄","▤","▣","◇","✦","▥","⚙"]
+        visible_pages=self.PAGES if self.user.get("role")=="admin" else [p for p in self.PAGES if p!="Manage data"]
         for name in visible_pages:
-            ico = icons[self.PAGES.index(name)]
-            b=tk.Button(side,text=f"  {ico}   {name}",anchor="w",relief="flat",bd=0,bg=P["nav"],fg="#D6E1EC",activebackground=P["nav2"],activeforeground="white",font=(FONT,10),padx=14,pady=12,command=lambda n=name:self.show_page(n))
-            b.pack(fill="x",padx=10,pady=2); self.nav[name]=b
-        foot=tk.Frame(side,bg=P["nav2"],padx=12,pady=12); foot.pack(side="bottom",fill="x",padx=12,pady=16)
-        tk.Label(foot,text="ETHIOMOVE NETWORK",bg=P["nav2"],fg="#9BB9D3",font=(FONT,8,"bold")).pack(anchor="w")
-        tk.Label(foot,text="GTFS 2026 · Simulated buses",bg=P["nav2"],fg="white",font=(FONT,9)).pack(anchor="w",pady=(5,0))
-        main=tk.Frame(self.root,bg=P["bg"]); main.pack(side="left",fill="both",expand=True)
-        top=tk.Frame(main,bg="white",height=62,highlightthickness=1,highlightbackground=P["line"]); top.pack(fill="x"); top.pack_propagate(False)
-        tk.Label(top,text="ADDIS ABABA  /  TRANSPORT NETWORK",bg="white",fg=P["muted"],font=(FONT,8,"bold")).pack(side="left",padx=25)
-        tk.Label(top,text="●  "+self.user["role"].upper(),bg="#E5F6F2",fg=P["teal"],font=(FONT,8,"bold"),padx=10,pady=6).pack(side="right",padx=22)
-        tk.Label(main,text="GTFS route data · Bus movement and occupancy are simulated, not live.",bg="#FFF3DC",fg="#805712",font=(FONT,8,"bold"),pady=8).pack(fill="x")
-        self.area=tk.Frame(main,bg=P["bg"]); self.area.pack(fill="both",expand=True,padx=26,pady=22)
-        tk.Label(main,text="EthioMove student prototype  •  Python + Tkinter + SQLite",bg=P["bg"],fg="#8B9AAC",font=(FONT,8),pady=7).pack(side="bottom")
+            ico=icons[self.PAGES.index(name)]
+            b=ctk.CTkButton(side,text=f"{ico}   {name}",anchor="w",height=44,corner_radius=10,
+                fg_color="transparent",hover_color=P["nav2"],text_color="#D6E1EC",
+                font=ctk.CTkFont(family=FONT,size=13),
+                command=lambda n=name:self.show_page(n))
+            b.pack(fill="x",padx=12,pady=3); self.nav[name]=b
+        foot=ctk.CTkFrame(side,fg_color=P["nav2"],corner_radius=14)
+        foot.pack(side="bottom",fill="x",padx=14,pady=18)
+        ctk.CTkLabel(foot,text="ETHIOMOVE NETWORK",text_color="#9BB9D3",
+                     font=ctk.CTkFont(family=FONT,size=9,weight="bold")
+                     ).pack(anchor="w",padx=14,pady=(12,3))
+        ctk.CTkLabel(foot,text="GTFS 2026 · Simulated buses",text_color="white",
+                     font=ctk.CTkFont(family=FONT,size=11)
+                     ).pack(anchor="w",padx=14,pady=(0,12))
+        main=ctk.CTkFrame(self.root,fg_color=P["bg"],corner_radius=0)
+        main.pack(side="left",fill="both",expand=True)
+        top=ctk.CTkFrame(main,fg_color=P["white"],corner_radius=0,height=66)
+        top.pack(fill="x"); top.pack_propagate(False)
+        ctk.CTkLabel(top,text="ADDIS ABABA  /  TRANSPORT NETWORK",text_color=P["muted"],
+                     font=ctk.CTkFont(family=FONT,size=10,weight="bold")
+                     ).pack(side="left",padx=28)
+        ctk.CTkLabel(top,text="●  "+self.user["role"].upper(),fg_color="#E5F6F2",
+                     text_color=P["teal"],corner_radius=9,
+                     font=ctk.CTkFont(family=FONT,size=10,weight="bold")
+                     ).pack(side="right",padx=24,pady=12)
+        notice=ctk.CTkFrame(main,fg_color="#FFF3DC",corner_radius=0,height=34)
+        notice.pack(fill="x"); notice.pack_propagate(False)
+        ctk.CTkLabel(notice,text="GTFS route data  ·  Bus movement and occupancy are simulated, not live.",
+                     text_color="#805712",font=ctk.CTkFont(family=FONT,size=10,weight="bold")
+                     ).pack(anchor="w",padx=24,pady=7)
+        self.area=tk.Frame(main,bg=P["bg"])
+        self.area.pack(fill="both",expand=True,padx=28,pady=24)
+        ctk.CTkLabel(main,text="EthioMove student prototype  •  Python + CustomTkinter + SQLite",
+                     text_color="#8B9AAC",font=ctk.CTkFont(family=FONT,size=9)
+                     ).pack(side="bottom",pady=8)
     def clear(self):
         for w in self.area.winfo_children():w.destroy()
     def heading(self,title,sub):
         tk.Label(self.area,text=title,bg=P["bg"],fg=P["ink"],font=(FONT,22,"bold")).pack(anchor="w")
         tk.Label(self.area,text=sub,bg=P["bg"],fg=P["muted"],font=(FONT,9)).pack(anchor="w",pady=(4,17))
     def panel(self,parent,title=None,sub=None):
-        f=tk.Frame(parent,bg="white",highlightthickness=1,highlightbackground=P["line"])
+        f=ctk.CTkFrame(parent,fg_color=P["white"],corner_radius=16,border_width=0)
         if title:
-            tk.Label(f,text=title,bg="white",fg=P["ink"],font=(FONT,11,"bold")).pack(anchor="w",padx=16,pady=(13,2))
-            if sub:tk.Label(f,text=sub,bg="white",fg=P["muted"],font=(FONT,8)).pack(anchor="w",padx=16)
+            ctk.CTkLabel(f,text=title,text_color=P["ink"],
+                font=ctk.CTkFont(family=FONT,size=14,weight="bold")
+                ).pack(anchor="w",padx=20,pady=(18,3))
+            if sub:
+                ctk.CTkLabel(f,text=sub,text_color=P["muted"],
+                    font=ctk.CTkFont(family=FONT,size=10)
+                    ).pack(anchor="w",padx=20,pady=(0,8))
         return f
     def show_page(self,name):
         self.page=name
-        for n,b in self.nav.items():b.configure(bg=P["nav2"] if n==name else P["nav"],fg="white" if n==name else "#D6E1EC")
+        for n,b in self.nav.items():b.configure(fg_color=P["nav2"] if n==name else "transparent",text_color="white" if n==name else "#D6E1EC")
         self.clear()
         {"Overview":self.dashboard,"Live map":self.map_page,"Plan a trip":self.planner,"Routes":self.routes_page,"Fleet":self.fleet_page,"Fares":self.fares_page,"Assistant":self.assistant_page,"Analytics":self.analytics_page,"Manage data":self.admin_page}[name]()
     def draw_map(self,cv):
@@ -320,7 +356,7 @@ class EthioMoveApp:
         except Exception as ex: messagebox.showerror("GTFS import failed",str(ex))
 
 if __name__=="__main__":
-    root=tk.Tk(); root.withdraw()
+    ctk.set_appearance_mode("light"); ctk.set_default_color_theme("blue")\n    root=ctk.CTk(); root.withdraw()
     if count_users()==0 and not create_first_admin(root):
         root.destroy(); raise SystemExit
     user=authenticate(root)
