@@ -210,6 +210,9 @@ class EthioMoveApp:
                      anchor="w").pack(fill="x", padx=15, pady=7)
 
     def admin_page(self):
+        if self.user.get('role') != 'admin':
+            messagebox.showerror('Access denied','Administrator access is required.')
+            self.show_page('Overview'); return
         self.heading("Manage data","Manage the local GTFS-based network and simulated fleet.")
         bar=tk.Frame(self.area,bg=P["bg"]);bar.pack(fill="x",pady=(0,10))
         for label,fn in [("Import GTFS 2026",self.import_gtfs),("＋ Add route",self.route_dialog),("Edit route",self.edit_route),("Delete route",self.delete_route),("＋ Add stop",self.add_stop),("Delete stop",self.delete_stop),("＋ Add vehicle",self.add_vehicle),("Edit vehicle",self.edit_vehicle_admin),("Delete vehicle",self.delete_vehicle_admin)]:ttk.Button(bar,text=label,command=fn).pack(side="left",padx=(0,6))
