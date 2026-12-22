@@ -1,0 +1,107 @@
+"""SQLite storage for the EthioMove school-project prototype."""
+import json
+import sqlite3
+from pathlib import Path
+
+DB_PATH = Path(__file__).with_name("ethiomove.db")
+
+SEED_STOPS = ["Bole", "Megenagna", "Piassa", "Mexico", "Merkato"]
+SEED_ROUTES = [
+    ("Bole – Piassa", ["Bole", "Megenagna", "Piassa"], 35, 8, "Moderate", 25),
+    ("Bole – Merkato", ["Bole", "Mexico", "Merkato"], 40, 6, "Busy", 30),
+    ("Megenagna – Merkato", ["Megenagna", "Piassa", "Mexico", "Merkato"], 32, 10, "Available", 22),
+    ("Piassa – Mexico", ["Piassa", "Mexico"], 18, 5, "Moderate", 15),
+]
+
+class TransportDB:
+    def __init__(self, path=DB_PATH):
+        self.path = str(path)
+        self.initialize()
+
+    def connect(self):
+        return sqlite3.connect(self.path)
+
+    def initialize(self):
+        with self.connect() as con:
+            con.execute("""CREATE TABLE IF NOT EXISTS stops (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE COLLATE NOCASE
+            )""")
+            con.execute("""CREATE TABLE IF NOT EXISTS routes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                stops_json TEXT NOT NULL,
+                minutes INTEGER NOT NULL,
+                wait_minutes INTEGER NOT NULL,
+                capacity TEXT NOT NULL,
+                fare REAL NOT NULL DEFAULT 0
+            )""")
+            con.execute("""CREATE TABLE IF NOT EXISTS vehicles (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                route_name TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'Simulated'
+            )""")
+            if con.execute("SELECT COUNT(*) FROM stops").fetchone()[0] == 0:
+                con.executemany("INSERT INTO stops(name) VALUES(?)", [(s,) for s in SEED_STOPS])
+            if con.execute("SELECT COUNT(*) FROM routes").fetchone()[0] == 0:
+                con.executemany(
+                    "INSERT INTO routes(name,stops_json,minutes,wait_minutes,capacity,fare) VALUES(?,?,?,?,?,?)",
+                    [(n, json.dumps(s), m, w, c, f) for n,s,m,w,c,f in SEED_ROUTES]
+                )
+            if con.execute("SELECT COUNT(*) FROM vehicles").fetchone()[0] == 0:
+                con.executemany("INSERT INTO vehicles(name,route_name,status) VALUES(?,?,?)",
+                    [("Demo 01", "Bole – Piassa", "Simulated"),
+                     ("Demo 02", "Bole – Merkato", "Simulated"),
+                     ("Demo 03", "Megenagna – Merkato", "Simulated")])
+
+    def get_stops(self):
+        with self.connect() as con:
+            return [r[0] for r in con.execute("SELECT name FROM stops ORDER BY name")]
+
+    def add_stop(self, name):
+        name = name.strip()
+        if not name:
+            raise ValueError("Enter a stop name.")
+        with self.connect() as con:
+            con.execute("INSERT INTO stops(name) VALUES(?)", (name,))
+
+    def delete_stop(self, name):
+        with self.connect() as con:
+            used = con.execute("SELECT COUNT(*) FROM routes WHERE stops_json LIKE ?",
+                               ('%"' + name.replace('"', '') + '"%',)).fetchone()[0]
+            if used:
+                raise ValueError("This stop is used by a route. Edit or remove that route first.")
+            con.execute("DELETE FROM stops WHERE name=?", (name,))
+
+    def get_routes(self):
+        with self.connect() as con:
+            rows = con.execute("SELECT id,name,stops_json,minutes,wait_minutes,capacity,fare FROM routes ORDER BY name").fetchall()
+        return [{"id":r[0], "name":r[1], "stops":json.loads(r[2]), "minutes":r[3],
+                 "wait":r[4], "capacity":r[5], "fare":r[6]} for r in rows]
+
+    def save_route(self, route_id, name, stops, minutes, wait, capacity, fare):
+        name = name.strip()
+        if not name or len(stops) < 2:
+            raise ValueError("A route needs a name and at least two stops.")
+        if len(set(stops)) != len(stops):
+            raise ValueError("A route cannot repeat a stop.")
+        if minutes <= 0 or wait < 0 or fare < 0:
+            raise ValueError("Journey time must be positive; wait and fare cannot be negative.")
+        with self.connect() as con:
+            values = (name, json.dumps(stops, ensure_ascii=False), minutes, wait, capacity, fare)
+            if route_id:
+                con.execute("UPDATE routes SET name=?,stops_json=?,minutes=?,wait_minutes=?,capacity=?,fare=? WHERE id=?",
+                            values + (route_id,))
+            else:
+                con.execute("INSERT INTO routes(name,stops_json,minutes,wait_minutes,capacity,fare) VALUES(?,?,?,?,?,?)", values)
+
+    def delete_route(self, route_id):
+        with self.connect() as con:
+            con.execute("DELETE FROM routes WHERE id=?", (route_id,))
+
+    def get_vehicles(self):
+        with self.connect() as con:
+            return [{"name":r[0], "route":r[1], "status":r[2]}
+                    for r in con.execute("SELECT name,route_name,status FROM vehicles ORDER BY name")]
+
