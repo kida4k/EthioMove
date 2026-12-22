@@ -32,7 +32,9 @@ class EthioMoveApp:
         tk.Label(side,text="WORKSPACE",bg=P["nav"],fg="#8FA5BC",font=(FONT,8,"bold")).pack(anchor="w",padx=22,pady=(0,9))
         self.nav={}
         icons=["◫","⌖","⇄","☷","▣","◇","✦","▤","⚙"]
-        for name,ico in zip(self.PAGES,icons):
+        visible_pages = self.PAGES if self.user.get('role') == 'admin' else [p for p in self.PAGES if p != 'Manage data']
+        for name in visible_pages:
+            ico = icons[self.PAGES.index(name)]
             b=tk.Button(side,text=f"  {ico}   {name}",anchor="w",relief="flat",bd=0,bg=P["nav"],fg="#D6E1EC",activebackground=P["nav2"],activeforeground="white",font=(FONT,10),padx=14,pady=12,command=lambda n=name:self.show_page(n))
             b.pack(fill="x",padx=10,pady=2); self.nav[name]=b
         foot=tk.Frame(side,bg=P["nav2"],padx=12,pady=12); foot.pack(side="bottom",fill="x",padx=12,pady=16)
