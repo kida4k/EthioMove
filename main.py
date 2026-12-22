@@ -4,15 +4,16 @@ from tkinter import ttk, messagebox, simpledialog
 from database import TransportDB
 from gps_simulator import VehicleSimulator
 from map_view import AddisMapView
+from mobility import JourneyEngine, CapacityDemo, Analytics, Assistant
 
 P={"bg":"#F3F6FA","white":"#FFFFFF","nav":"#14263D","nav2":"#213D5B","ink":"#192D45","muted":"#738397","line":"#E3EAF2","blue":"#3478F6","teal":"#159783","amber":"#D18B25"}
 FONT="Segoe UI"
 
 class EthioMoveApp:
-    PAGES=["Overview","Live map","Plan a trip","Routes","Fleet","Fares","Assistant","Manage data"]
+    PAGES=["Overview","Live map","Plan a trip","Routes","Fleet","Fares","Assistant","Analytics","Manage data"]
     def __init__(self,root):
         self.root=root; root.title("EthioMove | Urban Mobility"); root.geometry("1320x820"); root.minsize(1000,680); root.configure(bg=P["bg"])
-        self.db=TransportDB(); self.sim=VehicleSimulator(); self.page="Overview"
+        self.db=TransportDB(); self.sim=VehicleSimulator(); self.capacity=CapacityDemo(self.sim.vehicles); self.journeys=JourneyEngine(self.db); self.analytics=Analytics(self.db); self.assistant=Assistant(self.db); self.page="Overview"
         self.style=ttk.Style()
         try:self.style.theme_use("clam")
         except tk.TclError:pass
@@ -56,7 +57,7 @@ class EthioMoveApp:
         self.page=name
         for n,b in self.nav.items():b.configure(bg=P["nav2"] if n==name else P["nav"],fg="white" if n==name else "#D6E1EC")
         self.clear()
-        {"Overview":self.dashboard,"Live map":self.map_page,"Plan a trip":self.planner,"Routes":self.routes_page,"Fleet":self.fleet_page,"Fares":self.fares_page,"Assistant":self.assistant_page,"Manage data":self.admin_page}[name]()
+        {"Overview":self.dashboard,"Live map":self.map_page,"Plan a trip":self.planner,"Routes":self.routes_page,"Fleet":self.fleet_page,"Fares":self.fares_page,"Assistant":self.assistant_page,"Analytics":self.analytics_page,"Manage data":self.admin_page}[name]()
     def draw_map(self,cv):
         cv.delete("all"); w=max(cv.winfo_width(),500); h=max(cv.winfo_height(),280)
         for x in range(20,w,48):cv.create_line(x,20,x,h-15,fill="#EDF2F7")
@@ -153,6 +154,23 @@ class EthioMoveApp:
         elif any(k in s for k in ("route","travel","journey","go")):a="Sample routes:\n"+"\n".join(f'{r["name"]}: {" → ".join(r["stops"])}' for r in rs)
         else:a="I can help with sample routes, stops, fares and journey planning. Try asking: Which routes are available?"
         self.add_chat("ETHIOMOVE",a+"\n\nReminder: all transport data is illustrative, not live.")
+    def analytics_page(self):
+        self.heading("Network analytics","Calculations from local sample records and simulated vehicles.")
+        data=self.analytics.snapshot(self.sim.vehicles)
+        stats=tk.Frame(self.area,bg=P["bg"]);stats.pack(fill="x",pady=(0,14))
+        cards=[("ROUTES",data["route_count"]),("STOPS",data["stop_count"]),("DEMO VEHICLES",data["vehicle_count"]),("AVERAGE SAMPLE FARE",str(data["average_fare"])+" ETB")]
+        for i,(label,value) in enumerate(cards):
+            c=self.panel(stats);c.grid(row=0,column=i,sticky="nsew",padx=(0,9))
+            tk.Label(c,text=label,bg="white",fg=P["muted"],font=(FONT,8,"bold")).pack(anchor="w",padx=13,pady=(12,3))
+            tk.Label(c,text=str(value),bg="white",fg=P["blue"],font=(FONT,18,"bold")).pack(anchor="w",padx=13,pady=(0,12))
+            stats.grid_columnconfigure(i,weight=1)
+        body=tk.Frame(self.area,bg=P["bg"]);body.pack(fill="both",expand=True)
+        left=self.panel(body,"Simulated fleet capacity","Not sensor readings");left.pack(side="left",fill="both",expand=True,padx=(0,10))
+        for level,count in data["capacity_levels"].items(): tk.Label(left,text="{}: {} vehicle(s)".format(level,count),bg="white",fg=P["ink"],font=(FONT,10,"bold")).pack(anchor="w",padx=16,pady=8)
+        right=self.panel(body,"Route overview","Sorted by sample journey duration");right.pack(side="left",fill="both",expand=True)
+        for r in data["routes"]: tk.Label(right,text="{} · {} min · {:.2f} ETB".format(r["name"],r["minutes"],r["fare"]),bg="white",fg=P["ink"],font=(FONT,9)).pack(anchor="w",padx=15,pady=7)
+        tk.Label(self.area,text="Illustrative data only; not real passenger demand or network performance.",bg=P["bg"],fg=P["amber"],font=(FONT,8,"bold")).pack(anchor="w",pady=10)
+
     def admin_page(self):
         self.heading("Manage data","Edit the local demonstration network. Changes persist in ethiomove.db.")
         bar=tk.Frame(self.area,bg=P["bg"]);bar.pack(fill="x",pady=(0,10))
@@ -203,7 +221,7 @@ class EthioMoveApp:
     def _tick(self):
         if self.page=="Overview" and hasattr(self,"dashmap") and self.dashmap.winfo_exists():self.draw_map(self.dashmap)
         if self.page=="Live map" and hasattr(self,"addis_map") and self.addis_map.winfo_exists():self.addis_map.refresh_positions()
-        self.sim.advance();self.root.after(900,self._tick)
+        self.sim.advance();self.capacity.advance();self.root.after(900,self._tick)
 
 if __name__=="__main__":
     root=tk.Tk();app=EthioMoveApp(root);root.mainloop()
