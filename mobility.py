@@ -4,6 +4,7 @@ import heapq
 import json
 import os
 import urllib.request
+from itertools import count
 
 class JourneyEngine:
     """Finds direct and one/two-transfer journeys from the local route database."""
@@ -29,10 +30,11 @@ class JourneyEngine:
                         "capacity": route["capacity"],
                         "stops": stops[i:j + 1],
                     })
-        queue = [(0, 0.0, 0.0, origin, [], [origin], set())]
+        serial = count()
+        queue = [(0, 0.0, 0.0, next(serial), origin, [], [origin], set())]
         found = []
         while queue:
-            minutes, fare, wait, stop, legs, visited, used = heapq.heappop(queue)
+            minutes, fare, wait, _, stop, legs, visited, used = heapq.heappop(queue)
             if stop == destination and legs:
                 found.append({"minutes": minutes, "fare": fare, "wait": wait,
                               "legs": legs, "transfers": max(0, len(legs)-1),
@@ -51,8 +53,8 @@ class JourneyEngine:
                        "minutes": edge["minutes"], "fare": edge["fare"],
                        "wait": edge["wait"], "capacity": edge["capacity"],
                        "stops": edge["stops"]}
-                heapq.heappush(queue, (minutes + edge["minutes"] + (edge["wait"] if legs else 0),
-                    fare + edge["fare"], wait + edge["wait"], nxt, legs + [leg],
+                heapq.heappush(queue, (minutes + edge["minutes"] + edge["wait"],
+                    fare + edge["fare"], wait + edge["wait"], next(serial), nxt, legs + [leg],
                     visited + [nxt], used | {rid}))
         unique = {}
         for item in found:
