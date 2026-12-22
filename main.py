@@ -3,6 +3,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
 from database import TransportDB
 from gps_simulator import VehicleSimulator
+from map_view import AddisMapView
 
 P={"bg":"#F3F6FA","white":"#FFFFFF","nav":"#14263D","nav2":"#213D5B","ink":"#192D45","muted":"#738397","line":"#E3EAF2","blue":"#3478F6","teal":"#159783","amber":"#D18B25"}
 FONT="Segoe UI"
@@ -92,9 +93,11 @@ class EthioMoveApp:
         tk.Label(note,text="SIMULATION ACTIVE",bg="#E5F6F2",fg=P["teal"],font=(FONT,8,"bold"),padx=9,pady=6).pack(anchor="w",padx=14,pady=12)
         tk.Label(note,text="Vehicle movement is generated locally. The app is not connected to real GPS or transport services.",bg="white",fg=P["muted"],wraplength=205,justify="left",font=(FONT,9)).pack(anchor="w",padx=14,pady=(0,14))
     def map_page(self):
-        self.heading("Transport map","A schematic route with animated demonstration vehicles.")
-        p=self.panel(self.area,"Sample network","Not a geographic street map.")
-        p.pack(fill="both",expand=True); self.mapcv=tk.Canvas(p,bg="#FAFCFF",highlightthickness=0); self.mapcv.pack(fill="both",expand=True,padx=10,pady=10); self.draw_map(self.mapcv)
+        self.heading("Addis Ababa map","Real street map tiles from OpenStreetMap, with illustrative EthioMove stops and demo vehicles.")
+        p=self.panel(self.area,"Addis Ababa · OpenStreetMap","Map requires an internet connection. Markers and route lines are approximate demonstration data.")
+        p.pack(fill="both",expand=True)
+        self.addis_map=AddisMapView(p,self.db,self.sim)
+        self.addis_map.pack(fill="both",expand=True,padx=8,pady=8)
     def planner(self):
         self.heading("Plan your journey","Select an origin and destination to find matching sample routes.")
         p=self.panel(self.area,"Journey details","Results are calculated from the local route database."); p.pack(fill="x",pady=(0,14))
