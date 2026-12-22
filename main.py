@@ -1,4 +1,4 @@
-"""EthioMove polished Tkinter desktop prototype. All transport data is illustrative."""
+"""EthioMove Addis Ababa public transport desktop prototype."""
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
 from database import TransportDB
@@ -47,13 +47,13 @@ class EthioMoveApp:
             b=tk.Button(side,text=f"  {ico}   {name}",anchor="w",relief="flat",bd=0,bg=P["nav"],fg="#D6E1EC",activebackground=P["nav2"],activeforeground="white",font=(FONT,10),padx=14,pady=12,command=lambda n=name:self.show_page(n))
             b.pack(fill="x",padx=10,pady=2); self.nav[name]=b
         foot=tk.Frame(side,bg=P["nav2"],padx=12,pady=12); foot.pack(side="bottom",fill="x",padx=12,pady=16)
-        tk.Label(foot,text="DEMO ENVIRONMENT",bg=P["nav2"],fg="#9BB9D3",font=(FONT,8,"bold")).pack(anchor="w")
-        tk.Label(foot,text="Offline · Sample data",bg=P["nav2"],fg="white",font=(FONT,9)).pack(anchor="w",pady=(5,0))
+        tk.Label(foot,text="ETHIOMOVE NETWORK",bg=P["nav2"],fg="#9BB9D3",font=(FONT,8,"bold")).pack(anchor="w")
+        tk.Label(foot,text="GTFS 2026 · Simulated buses",bg=P["nav2"],fg="white",font=(FONT,9)).pack(anchor="w",pady=(5,0))
         main=tk.Frame(self.root,bg=P["bg"]); main.pack(side="left",fill="both",expand=True)
         top=tk.Frame(main,bg="white",height=62,highlightthickness=1,highlightbackground=P["line"]); top.pack(fill="x"); top.pack_propagate(False)
         tk.Label(top,text="ADDIS ABABA  /  TRANSPORT NETWORK",bg="white",fg=P["muted"],font=(FONT,8,"bold")).pack(side="left",padx=25)
         tk.Label(top,text="●  "+self.user["role"].upper(),bg="#E5F6F2",fg=P["teal"],font=(FONT,8,"bold"),padx=10,pady=6).pack(side="right",padx=22)
-        tk.Label(main,text="DEMO DATA ONLY — no live GPS, operator, traffic or passenger-counting feed is connected.",bg="#FFF3DC",fg="#805712",font=(FONT,8,"bold"),pady=8).pack(fill="x")
+        tk.Label(main,text="GTFS route data · Bus movement and occupancy are simulated, not live.",bg="#FFF3DC",fg="#805712",font=(FONT,8,"bold"),pady=8).pack(fill="x")
         self.area=tk.Frame(main,bg=P["bg"]); self.area.pack(fill="both",expand=True,padx=26,pady=22)
         tk.Label(main,text="EthioMove student prototype  •  Python + Tkinter + SQLite",bg=P["bg"],fg="#8B9AAC",font=(FONT,8),pady=7).pack(side="bottom")
     def clear(self):
@@ -88,9 +88,9 @@ class EthioMoveApp:
             x=int(50+v["position"]*(w-100)); yy=y-52-(i%2)*27
             cv.create_oval(x-10,yy-10,x+10,yy+10,fill=P["teal"],outline="white",width=2); cv.create_text(x,yy-19,text=v["name"],fill=P["teal"],font=(FONT,8,"bold"))
     def dashboard(self):
-        self.heading("Welcome to EthioMove","An overview of the sample public transportation network.")
+        self.heading("Welcome to EthioMove","Addis Ababa bus network · GTFS 2026 route data")
         stats=tk.Frame(self.area,bg=P["bg"]); stats.pack(fill="x",pady=(0,15))
-        vals=[("SAMPLE ROUTES",len(self.db.get_routes()),P["blue"]),("NETWORK STOPS",len(self.db.get_stops()),P["teal"]),("DEMO VEHICLES",len(self.sim.vehicles),"#8065C7"),("DATA MODE","OFFLINE",P["amber"])]
+        vals=[("BUS ROUTES",len(self.db.get_routes()),P["blue"]),("NETWORK STOPS",len(self.db.get_stops()),P["teal"]),("BUSES",len(self.sim.vehicles),"#8065C7"),("DATA MODE","OFFLINE",P["amber"])]
         for i,(label,value,color) in enumerate(vals):
             c=tk.Frame(stats,bg="white",highlightthickness=1,highlightbackground=P["line"],padx=15,pady=13)
             tk.Label(c,text=label,bg="white",fg=P["muted"],font=(FONT,8,"bold")).pack(anchor="w")
@@ -106,7 +106,7 @@ class EthioMoveApp:
             tk.Button(quick,text=text,anchor="w",bg="white",fg=P["blue"],relief="flat",font=(FONT,9,"bold"),padx=15,pady=11,command=lambda p=page:self.show_page(p)).pack(fill="x")
         note=self.panel(right,"Prototype status"); note.pack(fill="x")
         tk.Label(note,text="SIMULATION ACTIVE",bg="#E5F6F2",fg=P["teal"],font=(FONT,8,"bold"),padx=9,pady=6).pack(anchor="w",padx=14,pady=12)
-        tk.Label(note,text="Vehicle movement is generated locally. The app is not connected to real GPS or transport services.",bg="white",fg=P["muted"],wraplength=205,justify="left",font=(FONT,9)).pack(anchor="w",padx=14,pady=(0,14))
+        tk.Label(note,text="Bus movement and occupancy are simulated. No live GPS feed is connected.",bg="white",fg=P["muted"],wraplength=205,justify="left",font=(FONT,9)).pack(anchor="w",padx=14,pady=(0,14))
     def map_page(self):
         self.heading("Addis Ababa map","Satellite imagery or street-map tiles. Vehicle markers are simulated.")
         p=self.panel(self.area,"Addis Ababa · OpenStreetMap","Map requires an internet connection. Markers and route lines are approximate demonstration data.")
@@ -114,8 +114,8 @@ class EthioMoveApp:
         self.addis_map=AddisMapView(p,self.db,self.sim)
         self.addis_map.pack(fill="both",expand=True,padx=8,pady=8)
     def planner(self):
-        self.heading("Plan your journey","Select an origin and destination to find matching sample routes.")
-        p=self.panel(self.area,"Journey details","Results are calculated from the local route database."); p.pack(fill="x",pady=(0,14))
+        self.heading("Plan your journey","Select an origin and destination to find available bus routes.")
+        p=self.panel(self.area,"Journey details","Results are calculated from the imported bus network."); p.pack(fill="x",pady=(0,14))
         form=tk.Frame(p,bg="white"); form.pack(fill="x",padx=16,pady=15)
         stops=self.db.get_stops(); self.start=tk.StringVar(value=stops[0] if stops else ""); self.end=tk.StringVar(value=stops[-1] if len(stops)>1 else "")
         for i,(label,var) in enumerate([("FROM",self.start),("TO",self.end)]):
@@ -158,15 +158,15 @@ class EthioMoveApp:
             grid.grid_columnconfigure(i,weight=1)
         tk.Label(self.area,text='Occupancy changes in the simulation. It is not measured passenger data.',bg=P['bg'],fg=P['amber'],font=(FONT,9,'bold')).pack(anchor='w',pady=12)
     def fares_page(self):
-        self.heading("Fare guide","Illustrative sample fares. Confirm actual prices with operators.")
+        self.heading("Fare guide","Fare estimates are not official operator prices.")
         for r in self.db.get_routes():
-            c=self.panel(self.area);c.pack(fill="x",pady=5);tk.Label(c,text=r["name"],bg="white",fg=P["ink"],font=(FONT,10,"bold")).pack(side="left",padx=15,pady=14);tk.Label(c,text=f'{r["fare"]:.2f} ETB · SAMPLE',bg="white",fg=P["teal"],font=(FONT,10,"bold")).pack(side="right",padx=15)
+            c=self.panel(self.area);c.pack(fill="x",pady=5);tk.Label(c,text=r["name"],bg="white",fg=P["ink"],font=(FONT,10,"bold")).pack(side="left",padx=15,pady=14);tk.Label(c,text=f'{r["fare"]:.2f} ETB · ESTIMATE',bg="white",fg=P["teal"],font=(FONT,10,"bold")).pack(side="right",padx=15)
     def assistant_page(self):
         self.heading("Journey assistant","Optional AI mode uses your API key; without one, the assistant answers offline.")
         p=self.panel(self.area,"Chat with EthioMove");p.pack(fill="both",expand=True)
         self.chat=tk.Text(p,wrap="word",state="disabled",font=(FONT,10),bg="#FAFCFE",bd=0,padx=15,pady=12);self.chat.pack(fill="both",expand=True,padx=10,pady=10)
         row=tk.Frame(p,bg="white");row.pack(fill="x",padx=12,pady=(0,12));self.entry=tk.Entry(row,font=(FONT,10));self.entry.pack(side="left",fill="x",expand=True,ipady=9,padx=(0,8));self.entry.bind("<Return>",lambda e:self.reply());ttk.Button(row,text="Send",command=self.reply).pack(side="right")
-        self.add_chat("EthioMove","Hello! Ask about sample routes, stops, fares or journey planning.")
+        self.add_chat("EthioMove","Hello! Ask about bus routes, stops, fare estimates or journey planning.")
     def add_chat(self,who,msg):
         self.chat.configure(state="normal");self.chat.insert("end",who+"\n"+msg+"\n\n");self.chat.configure(state="disabled");self.chat.see("end")
     def reply(self):
@@ -176,16 +176,16 @@ class EthioMoveApp:
         answer=self.assistant.answer_api(q) or self.assistant.answer_offline(q)
         self.add_chat('ETHIOMOVE',answer+'\n\nReminder: transport information is illustrative, not live.')
     def analytics_page(self):
-        self.heading("Network analytics", "Summary statistics calculated from the local demonstration database.")
+        self.heading("Network analytics", "Network statistics calculated from the imported GTFS bus data.")
         data = self.analytics.snapshot(self.sim.vehicles)
 
         cards = tk.Frame(self.area, bg=P["bg"])
         cards.pack(fill="x", pady=(0, 15))
         metrics = [
-            ("SAMPLE ROUTES", data["route_count"], P["blue"]),
+            ("BUS ROUTES", data["route_count"], P["blue"]),
             ("NETWORK STOPS", data["stop_count"], P["teal"]),
-            ("DEMO VEHICLES", data["vehicle_count"], "#8065C7"),
-            ("AVERAGE SAMPLE FARE", f'{data["average_fare"]:.2f} ETB', P["amber"]),
+            ("BUSES", data["vehicle_count"], "#8065C7"),
+            ("AVERAGE ESTIMATED FARE", f'{data["average_fare"]:.2f} ETB', P["amber"]),
         ]
         for i, (label, value, color) in enumerate(metrics):
             card = tk.Frame(cards, bg="white", highlightthickness=1,
@@ -215,7 +215,7 @@ class EthioMoveApp:
         routes.pack(side="left", fill="both", expand=True)
         for route in data["routes"]:
             tk.Label(routes,
-                     text=f'{route["name"]}  ·  {route["minutes"]} min  ·  {route["fare"]:.2f} ETB sample',
+                     text=f'{route["name"]}  ·  {route["minutes"]} min  ·  {route["fare"]:.2f} ETB estimate',
                      bg="white", fg=P["ink"], font=(FONT, 9),
                      anchor="w").pack(fill="x", padx=15, pady=7)
 
@@ -237,7 +237,7 @@ class EthioMoveApp:
     def route_dialog(self,r=None):
         w=tk.Toplevel(self.root);w.title("Edit route" if r else "Add route");w.configure(bg=P["bg"]);w.transient(self.root);w.grab_set();fields={}
         defaults={"name":r["name"] if r else "","stops":", ".join(r["stops"]) if r else "","minutes":str(r["minutes"]) if r else "30","wait":str(r["wait"]) if r else "5","capacity":r["capacity"] if r else "Moderate","fare":str(r["fare"]) if r else "20"}
-        for i,(label,key) in enumerate([("Route name","name"),("Stops (comma separated)","stops"),("Journey minutes","minutes"),("Waiting minutes","wait"),("Passenger level","capacity"),("Sample fare ETB","fare")]):
+        for i,(label,key) in enumerate([("Route name","name"),("Stops (comma separated)","stops"),("Journey minutes","minutes"),("Waiting minutes","wait"),("Passenger level","capacity"),("Estimated fare ETB","fare")]):
             tk.Label(w,text=label,bg=P["bg"],fg=P["ink"],font=(FONT,9,"bold")).grid(row=i,column=0,padx=12,pady=7,sticky="w");e=tk.Entry(w,width=32);e.insert(0,defaults[key]);e.grid(row=i,column=1,padx=12,pady=7);fields[key]=e
         def save():
             try:
@@ -250,7 +250,7 @@ class EthioMoveApp:
     def add_vehicle(self):
         routes=[r["name"] for r in self.db.get_routes()]
         if not routes: messagebox.showinfo("No routes","Create a route first."); return
-        name=simpledialog.askstring("Add vehicle","Enter demo vehicle name:",parent=self.root)
+        name=simpledialog.askstring("Add vehicle","Enter bus number/name:",parent=self.root)
         if not name:return
         route=simpledialog.askstring("Assign route","Enter one of these route names:\n"+", ".join(routes),initialvalue=routes[0],parent=self.root)
         if not route:return
