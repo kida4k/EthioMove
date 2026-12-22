@@ -28,7 +28,7 @@ class EthioMoveApp:
         tk.Label(brand,text="EthioMove\nURBAN MOBILITY",bg=P["nav"],fg="white",justify="left",font=(FONT,14,"bold")).pack(side="left",padx=10)
         tk.Label(side,text="WORKSPACE",bg=P["nav"],fg="#8FA5BC",font=(FONT,8,"bold")).pack(anchor="w",padx=22,pady=(0,9))
         self.nav={}
-        icons=["◫","⌖","⇄","☷","▣","◇","✦","⚙"]
+        icons=["◫","⌖","⇄","☷","▣","◇","✦","▤","⚙"]
         for name,ico in zip(self.PAGES,icons):
             b=tk.Button(side,text=f"  {ico}   {name}",anchor="w",relief="flat",bd=0,bg=P["nav"],fg="#D6E1EC",activebackground=P["nav2"],activeforeground="white",font=(FONT,10),padx=14,pady=12,command=lambda n=name:self.show_page(n))
             b.pack(fill="x",padx=10,pady=2); self.nav[name]=b
@@ -147,7 +147,7 @@ class EthioMoveApp:
         for r in self.db.get_routes():
             c=self.panel(self.area);c.pack(fill="x",pady=5);tk.Label(c,text=r["name"],bg="white",fg=P["ink"],font=(FONT,10,"bold")).pack(side="left",padx=15,pady=14);tk.Label(c,text=f'{r["fare"]:.2f} ETB · SAMPLE',bg="white",fg=P["teal"],font=(FONT,10,"bold")).pack(side="right",padx=15)
     def assistant_page(self):
-        self.heading("Journey assistant","Offline helper using built-in responses, not a connected generative AI model.")
+        self.heading("Journey assistant","Optional AI mode uses your API key; without one, the assistant answers offline.")
         p=self.panel(self.area,"Chat with EthioMove");p.pack(fill="both",expand=True)
         self.chat=tk.Text(p,wrap="word",state="disabled",font=(FONT,10),bg="#FAFCFE",bd=0,padx=15,pady=12);self.chat.pack(fill="both",expand=True,padx=10,pady=10)
         row=tk.Frame(p,bg="white");row.pack(fill="x",padx=12,pady=(0,12));self.entry=tk.Entry(row,font=(FONT,10));self.entry.pack(side="left",fill="x",expand=True,ipady=9,padx=(0,8));self.entry.bind("<Return>",lambda e:self.reply());ttk.Button(row,text="Send",command=self.reply).pack(side="right")
