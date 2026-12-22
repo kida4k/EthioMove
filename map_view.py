@@ -34,12 +34,16 @@ class AddisMapView(tk.Frame):
         self.map_widget.set_position(9.022, 38.752)
         self.map_widget.set_zoom(12)
 
-        # Use the public OpenStreetMap tile service.
+        # Esri World Imagery satellite tiles are the default layer.
+        self.layer = "satellite"
         self.map_widget.set_tile_server(
-            "https://a.tile.openstreetmap.org/{z}/{x}/{y}.png",
+            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
             max_zoom=19,
         )
-
+        self.layer_button = tk.Button(self, text="Switch to street map", command=self.toggle_layer,
+                                      bg="#14263D", fg="white", relief="flat",
+                                      font=("Segoe UI", 9, "bold"), padx=10, pady=7)
+        self.layer_button.place(relx=1.0, rely=0.0, anchor="ne", x=-12, y=12)
         self._draw_demo_network()
         self._create_vehicle_markers()
 
@@ -54,6 +58,16 @@ class AddisMapView(tk.Frame):
             pady=4,
         )
         attribution.place(relx=1.0, rely=1.0, anchor="se")
+
+    def toggle_layer(self):
+        if self.layer == "satellite":
+            self.layer = "street"
+            self.map_widget.set_tile_server("https://a.tile.openstreetmap.org/{z}/{x}/{y}.png", max_zoom=19)
+            self.layer_button.configure(text="Switch to satellite")
+        else:
+            self.layer = "satellite"
+            self.map_widget.set_tile_server("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", max_zoom=19)
+            self.layer_button.configure(text="Switch to street map")
 
     def _draw_demo_network(self):
         # Draw each route in its own color, following that route's stop order.
@@ -70,7 +84,7 @@ class AddisMapView(tk.Frame):
         # Compact route legend stays inside the map frame.
         legend = tk.Frame(self, bg="#FFFFFF", padx=8, pady=6)
         legend.place(relx=0.0, rely=0.0, anchor="nw")
-        tk.Label(legend, text="SAMPLE ROUTES", bg="#FFFFFF", fg="#526579",
+        tk.Label(legend, text="GTFS ROUTES", bg="#FFFFFF", fg="#526579",
                  font=("Segoe UI", 8, "bold")).pack(anchor="w")
         for index, route in enumerate(routes[:6]):
             tk.Label(legend, text="●  " + route["name"],
