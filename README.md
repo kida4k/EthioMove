@@ -1,19 +1,19 @@
 # EthioMove
 **Smart Public Transportation Tracking and Scheduling System — Python desktop school-project prototype**
 
-EthioMove is a desktop demonstration built with Python, Tkinter and SQLite. It is inspired by public-transit journey-planning systems, but uses its own implementation and sample data.
+EthioMove is a Python, Tkinter and SQLite student prototype. It can import AddisMap + DT4A GTFS 2026 bus route data through the Dandii public repository. Vehicle locations and occupancy remain simulated.
 
 ## Features
 - Redesigned desktop dashboard with a dark navigation rail, clean header, status indicators, and summary cards.
 - Addis Ababa geographic street map using OpenStreetMap tiles, with illustrative stop markers, a sample route line and simulated vehicle markers. (The Overview still includes a compact schematic preview.)
 - Dedicated pages for journey planning, routes, fleet, fares, assistant, and data management.
 
-- Journey planner that searches the included sample routes.
-- Route directory.
+- Journey planner that searches imported GTFS stop sequences (travel times are estimates).
+- Route directory with bus route codes and calculated route distances where GTFS geometry is available.
 
 - Fare information page with illustrative sample fares.
 - Offline journey assistant for common questions about the sample data.
-- Admin panel to add/edit/delete sample routes and add/delete stops.
+- Local username/password accounts, first-run administrator setup, passenger registration and administrator-only data management.
 - SQLite database that saves route and stop changes between launches.
 
 ## Run on Windows
@@ -32,7 +32,7 @@ py -m pip install -r requirements.txt
 py main.py
 ```
 
-The app creates `ethiomove.db` automatically on first launch. The Addis Ababa street map needs an internet connection to load OpenStreetMap tiles.
+On first launch, create the administrator account. The app stores local account data and transport data in `ethiomove.db`. The Addis Ababa street map needs an internet connection to load OpenStreetMap tiles.
 
 ## Project files
 - `main.py` — Tkinter interface, pages, journey planner, assistant and admin tools.
@@ -43,7 +43,7 @@ The app creates `ethiomove.db` automatically on first launch. The Addis Ababa st
 - `requirements.txt` — third-party map widget dependency.
 
 ## Important limitations
-This is a school-project prototype, not a live transport service. Stops, routes, fares, journey times, waiting times, passenger levels and vehicle positions are sample/demo data. The Overview map remains schematic; the Live Map page displays OpenStreetMap street tiles when internet access is available. Stop coordinates and vehicle paths on the map are approximate demo data, not verified public-transport stop locations or live vehicle positions. The assistant works offline with built-in responses. Optional Gemini AI mode can be enabled by setting `GEMINI_API_KEY` before starting the app. `ETHIOMOVE_GEMINI_MODEL` can optionally select another Gemini model. Keep the key private and never commit it to GitHub. The AI assistant can only be used when an appropriate API key and internet connection are available. The app does not connect to real GPS devices, buses, transport operators, passenger-counting sensors, live traffic, or a real-time public transport feed.
+This is a school-project prototype, not a live transport service. GTFS route names, stop sequences and geometry are imported reference data. Estimated travel times are derived from distance, not official schedules. Fare data is not supplied by this import. Vehicle IDs are simulated and do not identify physical buses. Vehicle positions and passenger levels are simulated. The Live Map defaults to satellite imagery and can switch to OpenStreetMap street tiles. Its currently rendered route and stop overlays are illustrative, not a complete GTFS geometry visualization. The assistant works offline with built-in responses. Optional Gemini AI mode can be enabled by setting `GEMINI_API_KEY` before starting the app. `ETHIOMOVE_GEMINI_MODEL` can optionally select another Gemini model. Keep the key private and never commit it to GitHub. The AI assistant can only be used when an appropriate API key and internet connection are available. The app does not connect to real GPS devices, buses, transport operators, passenger-counting sensors, live traffic, or a real-time public transport feed.
 
 A real deployment would require verified route and fare data, operator permission, authorized GPS/location feeds or hardware, reliable communications, privacy safeguards, and further testing.
 
@@ -71,3 +71,8 @@ Do not paste your key into source code, screenshots, README files or GitHub. If 
 - Passenger occupancy changes are random-like local simulation values and are not measured.
 - Analytics summarize this prototype's local data; they are not operational transport statistics.
 - Fleet administration stores vehicle records in SQLite. The moving map markers remain a separate demonstration simulator.
+
+## GTFS 2026 route import
+Sign in using the administrator account created on first launch. Open **Manage data** and choose **Import GTFS 2026**. The app downloads the combined bus GTFS text files (routes, stops, trips, stop times and shapes) from the public Dandii repository and imports usable bus route records into SQLite. It creates two clearly simulated vehicle IDs per imported route (for example, `AB097-SIM-01` and `AB097-SIM-02`). This operation replaces existing local route, stop and vehicle records, so confirm the prompt only when you intend to replace them.
+
+Attribution: AddisMap + Digital Transport for Africa (DT4A), GTFS 2026, accessed through Dandii. See [Dandii GTFS 2026](https://github.com/rabira-hierpa/dandii/tree/main/data/gtfs-2026). The upstream GTFS feed may have terms separate from Dandii's software license; review those terms before redistributing the data.
