@@ -56,19 +56,26 @@ class AddisMapView(tk.Frame):
         attribution.place(relx=1.0, rely=1.0, anchor="se")
 
     def _draw_demo_network(self):
-        stops = self.database.get_stops()
-        points = [STOP_COORDS[s] for s in stops if s in STOP_COORDS]
-
-        if len(points) >= 2:
-            self.map_widget.set_path(points, color="#3478F6", width=4)
-
-        for stop in stops:
+        # Draw each route in its own color, following that route's stop order.
+        palette = ["#3478F6", "#159783", "#D18B25", "#8065C7", "#D45B72", "#238AAB"]
+        routes = self.database.get_routes()
+        for index, route in enumerate(routes):
+            points = [STOP_COORDS[name] for name in route["stops"] if name in STOP_COORDS]
+            if len(points) >= 2:
+                self.map_widget.set_path(points, color=palette[index % len(palette)], width=4)
+        for stop in self.database.get_stops():
             coords = STOP_COORDS.get(stop)
             if coords:
-                self.map_widget.set_marker(
-                    coords[0], coords[1], text=stop
-                )
-
+                self.map_widget.set_marker(coords[0], coords[1], text=stop)
+        # Compact route legend stays inside the map frame.
+        legend = tk.Frame(self, bg="#FFFFFF", padx=8, pady=6)
+        legend.place(relx=0.0, rely=0.0, anchor="nw")
+        tk.Label(legend, text="SAMPLE ROUTES", bg="#FFFFFF", fg="#526579",
+                 font=("Segoe UI", 8, "bold")).pack(anchor="w")
+        for index, route in enumerate(routes[:6]):
+            tk.Label(legend, text="●  " + route["name"],
+                     bg="#FFFFFF", fg=palette[index % len(palette)],
+                     font=("Segoe UI", 8)).pack(anchor="w")
     def _create_vehicle_markers(self):
         routes = self.database.get_routes()
         route_stops = routes[0]["stops"] if routes else []
