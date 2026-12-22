@@ -163,7 +163,7 @@ class EthioMoveApp:
     def admin_page(self):
         self.heading("Manage data","Edit the local demonstration network. Changes persist in ethiomove.db.")
         bar=tk.Frame(self.area,bg=P["bg"]);bar.pack(fill="x",pady=(0,10))
-        for label,fn in [("＋ Add route",self.route_dialog),("Edit route",self.edit_route),("Delete route",self.delete_route),("＋ Add stop",self.add_stop),("Delete stop",self.delete_stop)]:ttk.Button(bar,text=label,command=fn).pack(side="left",padx=(0,6))
+        for label,fn in [("＋ Add route",self.route_dialog),("Edit route",self.edit_route),("Delete route",self.delete_route),("＋ Add stop",self.add_stop),("Delete stop",self.delete_stop),("＋ Add vehicle",self.add_vehicle),("Delete vehicle",self.delete_vehicle_admin)]:ttk.Button(bar,text=label,command=fn).pack(side="left",padx=(0,6))
         f,self.admin_tree=self.tree(self.area,("name","stops","minutes","wait","fare","capacity"),("ROUTE","STOPS","TRAVEL","WAIT","FARE ETB","LEVEL"));f.pack(fill="both",expand=True)
         p=self.panel(self.area,"Network stops");p.pack(fill="x",pady=(10,0));self.stop_list=tk.Listbox(p,height=3,exportselection=False,font=(FONT,9),bd=0);self.stop_list.pack(fill="x",padx=12,pady=8);self.refresh_admin()
     def refresh_admin(self):
@@ -185,6 +185,23 @@ class EthioMoveApp:
                 self.db.save_route(r["id"] if r else None,fields["name"].get(),stops,int(fields["minutes"].get()),int(fields["wait"].get()),fields["capacity"].get(),float(fields["fare"].get()));w.destroy();self.refresh_admin()
             except Exception as ex:messagebox.showerror("Cannot save route",str(ex),parent=w)
         ttk.Button(w,text="Save route",command=save).grid(row=6,column=1,padx=12,pady=12,sticky="e")
+    def add_vehicle(self):
+        routes=[r["name"] for r in self.db.get_routes()]
+        if not routes: messagebox.showinfo("No routes","Create a route first."); return
+        name=simpledialog.askstring("Add vehicle","Enter demo vehicle name:",parent=self.root)
+        if not name:return
+        route=simpledialog.askstring("Assign route","Enter one of these route names:\n"+", ".join(routes),initialvalue=routes[0],parent=self.root)
+        if not route:return
+        try:self.db.save_vehicle(None,name,route); messagebox.showinfo("Vehicle saved","Vehicle added to the local fleet database.")
+        except Exception as ex:messagebox.showerror("Cannot add vehicle",str(ex))
+    def delete_vehicle_admin(self):
+        vehicles=self.db.get_vehicles()
+        if not vehicles:messagebox.showinfo("Fleet","No vehicles in database."); return
+        names=[v["name"] for v in vehicles]
+        name=simpledialog.askstring("Delete vehicle","Enter vehicle name:\n"+", ".join(names),parent=self.root)
+        if name and name in names and messagebox.askyesno("Confirm","Delete "+name+"?"):
+            self.db.delete_vehicle(name); messagebox.showinfo("Fleet","Vehicle removed from the database. Simulator demo markers remain illustrative.")
+
     def selected_route(self):
         sel=self.admin_tree.selection()
         if not sel:messagebox.showinfo("Select route","Choose a route first.");return None
