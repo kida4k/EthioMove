@@ -1,0 +1,171 @@
+"""EthioMove web prototype backend. Shares the existing local SQLite database."""
+import os
+import time
+from functools import wraps
+from flask import Flask, jsonify, request, session, send_from_directory
+from database import TransportDB
+from auth import verify
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+app = Flask(__name__, static_folder="web", static_url_path="/static")
+app.secret_key = os.environ.get("ETHIOMOVE_SESSION_SECRET", "change-this-local-development-secret")
+db = TransportDB()
+
+def login_required(fn):
+    @wraps(fn)
+    def wrapped(*args, **kwargs):
+        if not session.get("user"):
+            return jsonify({"error": "Please sign in."}), 401
+        return fn(*args, **kwargs)
+    return wrapped
+
+@app.get("/")
+def index():
+    return send_from_directory("web", "index.html")
+
+@app.post("/api/login")
+def login():
+    data = request.get_json(silent=True) or {}
+    user = verify(str(data.get("username", "")), str(data.get("password", "")))
+    if not user:
+        return jsonify({"error": "Incorrect username or password."}), 401
+    session.clear()
+    session["user"] = {k: user[k] for k in ("id", "username", "full_name", "role")}
+    return jsonify({"user": session["user"]})
+
+@app.post("/api/logout")
+def logout():
+    session.clear()
+    return jsonify({"ok": True})
+
+@app.get("/api/me")
+def me():
+    return jsonify({"user": session.get("user")})
+
+def get_network():
+    routes = db.get_routes()
+    stops = db.get_stops()
+    return routes, stops
+
+@app.get("/api/overview")
+@login_required
+def overview():
+    routes, stops = get_network()
+    return jsonify({
+        "route_count": len(routes), "stop_count": len(stops),
+        "vehicle_count": sum(2 for r in routes if r.get("source")) or len(db.get_vehicles()),
+        "routes": routes[:8],
+        "simulation": True
+    })
+
+@app.get("/api/routes")
+@login_required
+def routes_api():
+    routes, _ = get_network()
+    return jsonify(routes)
+
+@app.get("/api/stops")
+@login_required
+def stops_api():
+    return jsonify(db.get_stops())
+
+@app.get("/api/fleet")
+@login_required
+def fleet():
+    routes = db.get_routes()
+    vehicles = db.get_vehicles()
+    now = int(time.time())
+    output = []
+    for i, vehicle in enumerate(vehicles):
+        route = next((r for r in routes if r["name"] == vehicle["route"] or r.get("code") == vehicle["route"]), None)
+        # Demo positions only: repeatable animation, not GPS.
+        progress = ((now / 75.0 + i * 0.173) % 1.0)
+        occupancy = 25 + ((now // 8 + i * 19) % 68)
+        output.append({
+            "name": vehicle["name"], "route": vehicle["route"],
+            "status": "Simulated", "progress": round(progress, 3),
+            "occupancy": occupancy,
+            "capacity_level": "Low" if occupancy < 40 else ("Moderate" if occupancy < 75 else "Busy"),
+            "shape": (route or {}).get("shape", [])
+        })
+    return jsonify(output)
+
+@app.post("/api/plan")
+@login_required
+def plan():
+    data = request.get_json(silent=True) or {}
+    origin, destination = data.get("origin"), data.get("destination")
+    if not origin or not destination or origin == destination:
+        return jsonify({"error": "Choose two different stops."}), 400
+    routes, _ = get_network()
+    graph = {}
+    for route in routes:
+        stops = route["stops"]
+        for i, start in enumerate(stops):
+            for j in range(i + 1, len(stops)):
+                end = stops[j]
+                span = j - i
+                total = max(1, len(stops) - 1)
+                graph.setdefault(start, []).append({
+                    "to": end, "route": route,
+                    "minutes": max(1, round(route["minutes"] * span / total)),
+                    "fare": round(route["fare"] * span / total, 2),
+                    "wait": route["wait"] if i == 0 else 3,
+                    "stops": stops[i:j + 1]
+                })
+    import heapq
+    queue = [(0, 0.0, origin, [], [origin], frozenset())]
+    found = []
+    while queue and len(found) < 8:
+        minutes, fare, stop, legs, visited, used = heapq.heappop(queue)
+        if stop == destination and legs:
+            found.append({"minutes": minutes, "fare": round(fare, 2),
+                          "transfers": len(legs)-1, "legs": legs})
+            continue
+        if len(legs) >= 3:
+            continue
+        for edge in graph.get(stop, []):
+            route_id = edge["route"]["id"]
+            if edge["to"] in visited or route_id in used:
+                continue
+            leg = {"route": edge["route"]["name"], "from": stop, "to": edge["to"],
+                   "minutes": edge["minutes"], "fare": edge["fare"],
+                   "stops": edge["stops"]}
+            heapq.heappush(queue, (minutes + edge["minutes"] + edge["wait"],
+                fare + edge["fare"], edge["to"], legs + [leg],
+                visited + [edge["to"]], used | {route_id}))
+    found.sort(key=lambda x: (x["minutes"], x["fare"], x["transfers"]))
+    return jsonify(found)
+
+@app.get("/api/analytics")
+@login_required
+def analytics():
+    routes, stops = get_network()
+    vehicles = db.get_vehicles()
+    fares = [r["fare"] for r in routes]
+    return jsonify({
+        "routes": len(routes), "stops": len(stops), "vehicles": len(vehicles),
+        "average_fare": round(sum(fares)/len(fares), 2) if fares else 0,
+        "simulated": True
+    })
+
+@app.post("/api/assistant")
+@login_required
+def assistant():
+    data = request.get_json(silent=True) or {}
+    q = str(data.get("question", "")).lower()
+    routes, stops = get_network()
+    if any(word in q for word in ("fare", "price", "cost")):
+        answer = "Illustrative fares (ETB): " + "; ".join(f'{r["name"]}: {r["fare"]:.2f}' for r in routes[:12])
+    elif any(word in q for word in ("busy", "crowd", "capacity", "seat")):
+        answer = "Passenger occupancy in this demo is simulated. It is not measured passenger data."
+    elif "stop" in q:
+        answer = "Stops in the current local database: " + ", ".join(stops[:40])
+    elif "route" in q or "bus" in q:
+        answer = f"The current database contains {len(routes)} bus route records. Open Routes to browse them."
+    else:
+        answer = "I can help with route information, stops, journey planning, illustrative fares and simulated passenger levels."
+    return jsonify({"answer": answer})
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=int(os.environ.get("PORT", "5000")), debug=False)
