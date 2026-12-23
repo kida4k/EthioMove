@@ -115,16 +115,22 @@ class EthioMoveApp:
         for x in range(20,w,48):cv.create_line(x,20,x,h-15,fill="#EDF2F7")
         for y in range(20,h,48):cv.create_line(10,y,w-10,y,fill="#EDF2F7")
         cv.create_text(14,12,text="SCHEMATIC ROUTE · NOT TO SCALE",anchor="nw",fill="#8495A8",font=(FONT,8,"bold"))
-        stops=self.db.get_stops()
-        if len(stops)<2:return
+        all_stops=self.db.get_stops()
+        if len(all_stops)<2:return
+        # Keep the overview lightweight: show a representative sample instead
+        # of drawing hundreds of overlapping labels on every refresh.
+        stops=all_stops[::max(1,(len(all_stops)+29)//30)]
         y=int(h*.56); xs=[int(50+i*(w-100)/(len(stops)-1)) for i in range(len(stops))]
         cv.create_line(xs[0],y,xs[-1],y,fill="#D7E3F0",width=13,capstyle="round")
         cv.create_line(xs[0],y,xs[-1],y,fill=P["blue"],width=3)
         for x,s in zip(xs,stops):
-            cv.create_oval(x-8,y-8,x+8,y+8,fill="white",outline=P["blue"],width=3); cv.create_text(x,y+23,text=s,fill=P["ink"],font=(FONT,8,"bold"))
-        for i,v in enumerate(self.sim.vehicles):
+            cv.create_oval(x-8,y-8,x+8,y+8,fill="white",outline=P["blue"],width=3)
+            cv.create_text(x,y+23,text=s,fill=P["ink"],font=(FONT,8,"bold"))
+        vehicles=self.sim.vehicles[::max(1,(len(self.sim.vehicles)+29)//30)]
+        for i,v in enumerate(vehicles):
             x=int(50+v["position"]*(w-100)); yy=y-52-(i%2)*27
-            cv.create_oval(x-10,yy-10,x+10,yy+10,fill=P["teal"],outline="white",width=2); cv.create_text(x,yy-19,text=v["name"],fill=P["teal"],font=(FONT,8,"bold"))
+            cv.create_oval(x-10,yy-10,x+10,yy+10,fill=P["teal"],outline="white",width=2)
+            cv.create_text(x,yy-19,text=v["name"],fill=P["teal"],font=(FONT,8,"bold"))
     def dashboard(self):
         self.heading("Welcome to EthioMove","Addis Ababa bus network · GTFS 2026 route data")
         stats=tk.Frame(self.area,bg=P["bg"]); stats.pack(fill="x",pady=(0,15))
@@ -345,7 +351,7 @@ class EthioMoveApp:
     def _tick(self):
         if self.page=="Overview" and hasattr(self,"dashmap") and self.dashmap.winfo_exists():self.draw_map(self.dashmap)
         if self.page=="Live map" and hasattr(self,"addis_map") and self.addis_map.winfo_exists():self.addis_map.refresh_positions()
-        self.sim.advance();self.capacity.advance();self.root.after(900,self._tick)
+        self.sim.advance();self.capacity.advance();self.root.after(2500,self._tick)
 
     def import_gtfs(self):
         if not messagebox.askyesno("Import GTFS 2026","Replace local route, stop and vehicle records with published GTFS bus data? Two simulated IDs per route will be created."): return
