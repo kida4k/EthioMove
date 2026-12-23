@@ -120,8 +120,16 @@ class TransportDB:
     def seed_manual_network(self, count=60):
         """Create editable draft routes and two demo buses per route on a fresh database."""
         with self.connect() as con:
-            if con.execute("SELECT COUNT(*) FROM routes").fetchone()[0]:
-                return
+            existing = con.execute("SELECT COUNT(*) FROM routes").fetchone()[0]
+            if existing:
+                gtfs_count = con.execute("SELECT COUNT(*) FROM routes WHERE source LIKE '%GTFS%'").fetchone()[0]
+                if gtfs_count == existing:
+                    # Replace the previous imported demo feed with the requested manual starter set.
+                    con.execute("DELETE FROM vehicles")
+                    con.execute("DELETE FROM routes")
+                    con.execute("DELETE FROM stops")
+                else:
+                    return
             for i in range(1, count + 1):
                 name = f"Draft Route {i:02d}"
                 con.execute(
