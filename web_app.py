@@ -21,7 +21,7 @@ def login_required(fn):
 
 @app.get("/")
 def index():
-    return send_from_directory("web", "index.html")
+    return send_from_directory(os.path.join(BASE, "web"), "index.html")
 
 @app.post("/api/login")
 def login():
@@ -114,10 +114,12 @@ def plan():
                     "stops": stops[i:j + 1]
                 })
     import heapq
-    queue = [(0, 0.0, origin, [], [origin], frozenset())]
+    from itertools import count
+    serial = count()
+    queue = [(0, 0.0, next(serial), origin, [], [origin], frozenset())]
     found = []
     while queue and len(found) < 8:
-        minutes, fare, stop, legs, visited, used = heapq.heappop(queue)
+        minutes, fare, _, stop, legs, visited, used = heapq.heappop(queue)
         if stop == destination and legs:
             found.append({"minutes": minutes, "fare": round(fare, 2),
                           "transfers": len(legs)-1, "legs": legs})
@@ -132,7 +134,7 @@ def plan():
                    "minutes": edge["minutes"], "fare": edge["fare"],
                    "stops": edge["stops"]}
             heapq.heappush(queue, (minutes + edge["minutes"] + edge["wait"],
-                fare + edge["fare"], edge["to"], legs + [leg],
+                fare + edge["fare"], next(serial), edge["to"], legs + [leg],
                 visited + [edge["to"]], used | {route_id}))
     found.sort(key=lambda x: (x["minutes"], x["fare"], x["transfers"]))
     return jsonify(found)
