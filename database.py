@@ -6,14 +6,6 @@ from pathlib import Path
 
 DB_PATH = Path(os.environ.get("ETHIOMOVE_DB_PATH", str(Path(__file__).with_name("ethiomove.db")))).expanduser()
 
-SEED_STOPS = ["Bole", "Megenagna", "Piassa", "Mexico", "Merkato"]
-SEED_ROUTES = [
-    ("Bole – Piassa", ["Bole", "Megenagna", "Piassa"], 35, 8, "Moderate", 25),
-    ("Bole – Merkato", ["Bole", "Mexico", "Merkato"], 40, 6, "Busy", 30),
-    ("Megenagna – Merkato", ["Megenagna", "Piassa", "Mexico", "Merkato"], 32, 10, "Available", 22),
-    ("Piassa – Mexico", ["Piassa", "Mexico"], 18, 5, "Moderate", 15),
-]
-
 class TransportDB:
     def __init__(self, path=DB_PATH):
         self.path = str(path)
@@ -56,18 +48,7 @@ class TransportDB:
             con.execute("""UPDATE vehicles
                 SET name = route_name || '-' || substr(name, -2)
                 WHERE name LIKE 'Bus %' AND route_name <> ''""")
-            if con.execute("SELECT COUNT(*) FROM stops").fetchone()[0] == 0:
-                con.executemany("INSERT INTO stops(name) VALUES(?)", [(s,) for s in SEED_STOPS])
-            if con.execute("SELECT COUNT(*) FROM routes").fetchone()[0] == 0:
-                con.executemany(
-                    "INSERT INTO routes(name,stops_json,minutes,wait_minutes,capacity,fare) VALUES(?,?,?,?,?,?)",
-                    [(n, json.dumps(s), m, w, c, f) for n,s,m,w,c,f in SEED_ROUTES]
-                )
-            if con.execute("SELECT COUNT(*) FROM vehicles").fetchone()[0] == 0:
-                con.executemany("INSERT INTO vehicles(name,route_name,status) VALUES(?,?,?)",
-                    [("Demo 01", "Bole – Piassa", "Simulated"),
-                     ("Demo 02", "Bole – Merkato", "Simulated"),
-                     ("Demo 03", "Megenagna – Merkato", "Simulated")])
+
 
     def get_stops(self):
         with self.connect() as con:
