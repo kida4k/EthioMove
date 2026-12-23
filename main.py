@@ -1,5 +1,7 @@
 """EthioMove Addis Ababa public transport desktop prototype."""
 import tkinter as tk
+import sys
+import traceback
 import customtkinter as ctk
 from tkinter import ttk, messagebox, simpledialog
 from database import TransportDB
@@ -360,10 +362,43 @@ if __name__=="__main__":
     ctk.set_default_color_theme("blue")
     root=ctk.CTk()
     root.withdraw()
-    if count_users()==0 and not create_first_admin(root):
-        root.destroy(); raise SystemExit
-    user=authenticate(root)
-    if not user:
-        root.destroy(); raise SystemExit
-    root.deiconify(); app=EthioMoveApp(root,user)
+
+    def report_error(exc_type, exc_value, exc_traceback):
+        details="".join(traceback.format_exception(exc_type, exc_value, exc_traceback))
+        try:
+            with open("startup_error.txt","w",encoding="utf-8") as log:
+                log.write(details)
+        except Exception:
+            pass
+        try:
+            messagebox.showerror(
+                "EthioMove error",
+                "EthioMove encountered an error. The full details were saved to startup_error.txt.\\n\\n"+details[-3500:],
+                parent=root
+            )
+        except Exception:
+            pass
+
+    root.report_callback_exception=report_error
+
+    try:
+        if count_users()==0 and not create_first_admin(root):
+            root.destroy()
+            raise SystemExit
+        user=authenticate(root)
+        if not user:
+            root.destroy()
+            raise SystemExit
+        root.deiconify()
+        app=EthioMoveApp(root,user)
+    except SystemExit:
+        raise
+    except Exception:
+        report_error(*sys.exc_info())
+        try:
+            root.destroy()
+        except Exception:
+            pass
+        raise SystemExit(1)
+
     root.mainloop()
