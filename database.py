@@ -45,7 +45,7 @@ class TransportDB:
                 status TEXT NOT NULL DEFAULT 'Simulated'
             )""")
             stop_cols = {row[1] for row in con.execute("PRAGMA table_info(stops)")}
-            for col, typ in (("latitude", "REAL"), ("longitude", "REAL")):
+            for col, typ in (("latitude", "REAL"), ("longitude", "REAL"), ("gtfs_stop_id", "TEXT")):
                 if col not in stop_cols: con.execute("ALTER TABLE stops ADD COLUMN " + col + " " + typ)
             route_cols = {row[1] for row in con.execute("PRAGMA table_info(routes)")}
             for col, typ in (("route_code", "TEXT"), ("distance_km", "REAL NOT NULL DEFAULT 0"), ("source", "TEXT"), ("shape_json", "TEXT")):
@@ -133,14 +133,36 @@ class TransportDB:
         with self.connect() as con:
             con.execute("DELETE FROM vehicles WHERE name=?", (name,))
 
-    def replace_gtfs_network(self, records):
+    def replace_gtfs_network(self, records, stop_details=None):
+        """Replace the imported GTFS network, including estimated fares and stop coordinates."""
+        stop_details = stop_details or []
+        details = {(s.get("name") or "").casefold(): s for s in stop_details if s.get("name")}
         with self.connect() as con:
-            con.execute('DELETE FROM vehicles'); con.execute('DELETE FROM routes'); con.execute('DELETE FROM stops')
-            seen=set()
+            con.execute("DELETE FROM vehicles")
+            con.execute("DELETE FROM routes")
+            con.execute("DELETE FROM stops")
+            seen = set()
             for r in records:
-                for stop in r['stops']:
-                    if stop.casefold() not in seen:
-                        seen.add(stop.casefold()); con.execute('INSERT INTO stops(name) VALUES(?)',(stop,))
-                con.execute('INSERT INTO routes(name,stops_json,minutes,wait_minutes,capacity,fare,route_code,distance_km,source,shape_json) VALUES(?,?,?,?,?,?,?,?,?,?)',(r['name'],json.dumps(r['stops'],ensure_ascii=False),max(5,round(r['distance_km']*3)),5,'Unverified',0,r['code'],r['distance_km'],r['source'],json.dumps(r.get('shape',[]))))
-                for suffix in ('01','02'):
-                    con.execute('INSERT INTO vehicles(name,route_name,status) VALUES(?,?,?)',(r['code']+'-'+suffix,r['code'],'Simulated'))
+                for name in r["stops"]:
+                    key = name.casefold()
+                    if key in seen: continue
+                    seen.add(key)
+                    detail = details.get(key, {})
+                    con.execute(
+                        "INSERT OR IGNORE INTO stops(name,latitude,longitude,gtfs_stop_id) VALUES(?,?,?,?)",
+                        (name, detail.get("latitude"), detail.get("longitude"), detail.get("id"))
+                    )
+                con.execute(
+                    """INSERT INTO routes(name,stops_json,minutes,wait_minutes,capacity,fare,route_code,distance_km,source,shape_json)
+                       VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                    (r["name"], json.dumps(r["stops"], ensure_ascii=False),
+                     max(5, int(r.get("minutes") or round(r["distance_km"]*3))), 5, "Unverified",
+                     float(r.get("fare", 0)), r["code"], r["distance_km"], r["source"],
+                     json.dumps(r.get("shape", [])))
+                )
+                for suffix in ("01", "02"):
+                    con.execute(
+                        "INSERT INTO vehicles(name,route_name,status) VALUES(?,?,?)",
+                        (r["code"] + "-" + str(r.get("direction_id", "0")) + "-" + suffix,
+                         r["name"], "Simulated")
+                    )
