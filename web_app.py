@@ -1,15 +1,36 @@
 """EthioMove web prototype backend. Shares the existing local SQLite database."""
 import os
 import time
+import secrets
 from functools import wraps
 from flask import Flask, jsonify, request, session, send_from_directory
 from database import TransportDB
-from auth import verify
+from auth import verify, create_user, count_users
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__, static_folder="web", static_url_path="/static")
-app.secret_key = os.environ.get("ETHIOMOVE_SESSION_SECRET", "change-this-local-development-secret")
+secret = os.environ.get("ETHIOMOVE_SESSION_SECRET")
+if not secret and os.environ.get("RENDER"):
+    raise RuntimeError("Set ETHIOMOVE_SESSION_SECRET in Render environment variables.")
+app.secret_key = secret or secrets.token_hex(32)
+app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+                  SESSION_COOKIE_SECURE=bool(os.environ.get("RENDER")))
 db = TransportDB()
+
+# Optional first-admin bootstrap. Set these Render environment variables once.
+if count_users() == 0 and os.environ.get("ETHIOMOVE_ADMIN_USERNAME") and os.environ.get("ETHIOMOVE_ADMIN_PASSWORD"):
+    create_user(os.environ["ETHIOMOVE_ADMIN_USERNAME"], os.environ["ETHIOMOVE_ADMIN_PASSWORD"],
+                os.environ.get("ETHIOMOVE_ADMIN_NAME", "EthioMove Administrator"),
+                os.environ.get("ETHIOMOVE_ADMIN_EMAIL", "admin@example.invalid"),
+                os.environ.get("ETHIOMOVE_ADMIN_PHONE", "Not provided"), "admin")
+
+# Import the bundled GTFS feed on first deployment when the data folder is present.
+if not db.get_routes():
+    try:
+        from gtfs_importer import import_bus_feed
+        import_bus_feed(db)
+    except (FileNotFoundError, RuntimeError, ValueError) as exc:
+        app.logger.warning("GTFS import skipped: %s", exc)
 
 def login_required(fn):
     @wraps(fn)
@@ -32,6 +53,17 @@ def login():
     session.clear()
     session["user"] = {k: user[k] for k in ("id", "username", "full_name", "role")}
     return jsonify({"user": session["user"]})
+
+@app.post("/api/register")
+def register():
+    data = request.get_json(silent=True) or {}
+    try:
+        create_user(str(data.get("username", "")), str(data.get("password", "")),
+                    str(data.get("full_name", "")), str(data.get("email", "")),
+                    str(data.get("phone", "")), "user")
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"ok": True}), 201
 
 @app.post("/api/logout")
 def logout():
@@ -170,4 +202,4 @@ def assistant():
     return jsonify({"answer": answer})
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=int(os.environ.get("PORT", "5000")), debug=False)
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "5000")), debug=False)
