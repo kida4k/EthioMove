@@ -117,6 +117,24 @@ class TransportDB:
         with self.connect() as con:
             con.execute("DELETE FROM vehicles WHERE name=?", (name,))
 
+    def seed_manual_network(self, count=60):
+        """Create editable draft routes and two demo buses per route on a fresh database."""
+        with self.connect() as con:
+            if con.execute("SELECT COUNT(*) FROM routes").fetchone()[0]:
+                return
+            for i in range(1, count + 1):
+                name = f"Draft Route {i:02d}"
+                con.execute(
+                    """INSERT INTO routes(name,stops_json,minutes,wait_minutes,capacity,fare,route_code,source)
+                       VALUES(?,?,?,?,?,?,?,?)""",
+                    (name, "[]", 0, 0, "Not set", 0, f"R{i:02d}", "Manual draft — details need admin entry")
+                )
+                for suffix in ("01", "02"):
+                    con.execute(
+                        "INSERT INTO vehicles(name,route_name,status) VALUES(?,?,?)",
+                        (f"R{i:02d}-{suffix}", name, "Simulated")
+                    )
+
     def replace_gtfs_network(self, records, stop_details=None):
         """Replace imported GTFS data atomically, retaining stop IDs and coordinates."""
         stop_details = stop_details or []
