@@ -124,7 +124,7 @@ class EthioMoveApp:
             try:
                 from pathlib import Path
                 with Path(__file__).resolve().with_name("startup_error.txt").open("a",encoding="utf-8") as log:
-                    log.write("\\n\\n--- Page error: " + name + " ---\\n" + details)
+                    log.write("\n\n--- Page error: " + name + " ---\n" + details)
             except OSError:
                 pass
             self.clear()
@@ -417,8 +417,8 @@ if __name__=="__main__":
         try:
             messagebox.showerror(
                 "EthioMove error",
-                "EthioMove encountered a problem. The details are saved here:\\n"
-                + str(error_file) + "\\n\\n" + details[-2500:],
+                "EthioMove encountered a problem. The details are saved here:\n"
+                + str(error_file) + "\n\n" + details[-2500:],
                 parent=root
             )
         except Exception:
@@ -483,8 +483,8 @@ if __name__=="__main__":
             ).pack(anchor="w", padx=28, pady=(28, 8))
             ctk.CTkLabel(
                 error_panel,
-                text="A startup report has been saved to:\\n" + str(error_file)
-                     + "\\n\\nOpen that file and send it to support so the exact issue can be fixed.",
+                text="A startup report has been saved to:\n" + str(error_file)
+                     + "\n\nOpen that file and send it to support so the exact issue can be fixed.",
                 text_color=P["muted"], justify="left",
                 font=ctk.CTkFont(family=FONT, size=12)
             ).pack(anchor="w", padx=28, pady=(0, 24))
