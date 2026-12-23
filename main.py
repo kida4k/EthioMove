@@ -356,7 +356,10 @@ class EthioMoveApp:
         except Exception as ex: messagebox.showerror("GTFS import failed",str(ex))
 
 if __name__=="__main__":
-    ctk.set_appearance_mode("light"); ctk.set_default_color_theme("blue")\n    root=ctk.CTk(); root.withdraw()
+    ctk.set_appearance_mode("light")
+    ctk.set_default_color_theme("blue")
+    root=ctk.CTk()
+    root.withdraw()
     if count_users()==0 and not create_first_admin(root):
         root.destroy(); raise SystemExit
     user=authenticate(root)
