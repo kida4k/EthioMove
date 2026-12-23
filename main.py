@@ -106,10 +106,42 @@ class EthioMoveApp:
                     ).pack(anchor="w",padx=20,pady=(0,8))
         return f
     def show_page(self,name):
+        pages={"Overview":self.dashboard,"Live map":self.map_page,"Plan a trip":self.planner,
+               "Routes":self.routes_page,"Fleet":self.fleet_page,"Fares":self.fares_page,
+               "Assistant":self.assistant_page,"Analytics":self.analytics_page,
+               "Manage data":self.admin_page}
+        if name not in pages:
+            raise ValueError("Unknown EthioMove page: " + str(name))
         self.page=name
-        for n,b in self.nav.items():b.configure(fg_color=P["nav2"] if n==name else "transparent",text_color="white" if n==name else "#D6E1EC")
+        for n,b in self.nav.items():
+            b.configure(fg_color=P["nav2"] if n==name else "transparent",
+                        text_color="white" if n==name else "#D6E1EC")
         self.clear()
-        {"Overview":self.dashboard,"Live map":self.map_page,"Plan a trip":self.planner,"Routes":self.routes_page,"Fleet":self.fleet_page,"Fares":self.fares_page,"Assistant":self.assistant_page,"Analytics":self.analytics_page,"Manage data":self.admin_page}[name]()
+        try:
+            pages[name]()
+        except Exception:
+            details=traceback.format_exc()
+            try:
+                from pathlib import Path
+                with Path(__file__).resolve().with_name("startup_error.txt").open("a",encoding="utf-8") as log:
+                    log.write("\\n\\n--- Page error: " + name + " ---\\n" + details)
+            except OSError:
+                pass
+            self.clear()
+            card=ctk.CTkFrame(self.area,fg_color=P["white"],corner_radius=18)
+            card.pack(fill="both",expand=True,padx=12,pady=12)
+            ctk.CTkLabel(card,text=name + " could not be displayed",
+                         text_color="#B54747",
+                         font=ctk.CTkFont(family=FONT,size=21,weight="bold")
+                         ).pack(anchor="w",padx=26,pady=(26,8))
+            ctk.CTkLabel(card,text="The rest of EthioMove is still running. A diagnostic report was saved to startup_error.txt.",
+                         text_color=P["muted"],font=ctk.CTkFont(family=FONT,size=11),
+                         wraplength=700,justify="left"
+                         ).pack(anchor="w",padx=26,pady=(0,18))
+            ctk.CTkButton(card,text="Return to overview",
+                          command=lambda:self.show_page("Overview"),
+                          fg_color=P["blue"],hover_color=P["nav2"]
+                          ).pack(anchor="w",padx=26,pady=(0,26))
     def draw_map(self,cv):
         cv.delete("all"); w=max(cv.winfo_width(),500); h=max(cv.winfo_height(),280)
         for x in range(20,w,48):cv.create_line(x,20,x,h-15,fill="#EDF2F7")
