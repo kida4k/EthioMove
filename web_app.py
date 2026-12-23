@@ -25,7 +25,8 @@ if count_users() == 0 and os.environ.get("ETHIOMOVE_ADMIN_USERNAME") and os.envi
                 os.environ.get("ETHIOMOVE_ADMIN_PHONE", "Not provided"), "admin")
 
 # Import the bundled GTFS feed on first deployment when the data folder is present.
-if not db.get_routes():
+existing_routes = db.get_routes()
+if not existing_routes or any(not route.get("source") for route in existing_routes):
     try:
         from gtfs_importer import import_bus_feed
         import_bus_feed(db)
