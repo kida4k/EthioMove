@@ -42,40 +42,130 @@ def verify(username, password):
     return {"id":row[0],"username":row[1],"full_name":row[2],"role":row[3]}
 
 def authenticate(root):
+    """Show a modal sign-in dialog and return the authenticated user or None."""
     import tkinter as tk
-    from tkinter import ttk, messagebox
+    from tkinter import messagebox
+    import customtkinter as ctk
+
     setup()
-    result = {"user":None}
-    win=tk.Toplevel(root); win.title("EthioMove | Sign in"); win.geometry("440x520"); win.resizable(False,False)
-    win.configure(bg="#F3F6FA"); win.grab_set()
-    tk.Label(win,text="ETHIOMOVE",bg="#14263D",fg="white",font=("Segoe UI",19,"bold"),pady=22).pack(fill="x")
-    tk.Label(win,text="Public transport, made easier",bg="#F3F6FA",fg="#738397",font=("Segoe UI",10)).pack(pady=(20,12))
-    form=tk.Frame(win,bg="white",padx=28,pady=24,highlightthickness=1,highlightbackground="#E3EAF2");form.pack(fill="x",padx=28)
-    tk.Label(form,text="SIGN IN",bg="white",fg="#192D45",font=("Segoe UI",15,"bold")).pack(anchor="w",pady=(0,16))
-    tk.Label(form,text="Username",bg="white",fg="#526579").pack(anchor="w")
-    username=tk.Entry(form,font=("Segoe UI",11),bd=1,relief="solid");username.pack(fill="x",ipady=8,pady=(4,12))
-    tk.Label(form,text="Password",bg="white",fg="#526579").pack(anchor="w")
-    password=tk.Entry(form,show="•",font=("Segoe UI",11),bd=1,relief="solid");password.pack(fill="x",ipady=8,pady=(4,15))
-    msg=tk.Label(form,text="",bg="white",fg="#C04444",font=("Segoe UI",9));msg.pack(anchor="w")
-    def submit():
-        u=verify(username.get(),password.get())
-        if not u: msg.config(text="Incorrect username or password."); return
-        result["user"]=u;win.destroy()
-    ttk.Button(form,text="Sign in",command=submit).pack(fill="x",pady=(10,0))
+    result = {"user": None}
+    win = ctk.CTkToplevel(root)
+    win.title("EthioMove | Sign in")
+    win.geometry("470x570")
+    win.resizable(False, False)
+    win.configure(fg_color="#F3F6FA")
+    win.transient(root)
+    win.grab_set()
+    win.protocol("WM_DELETE_WINDOW", win.destroy)
+
+    brand = ctk.CTkFrame(win, fg_color="#14263D", corner_radius=0, height=150)
+    brand.pack(fill="x")
+    brand.pack_propagate(False)
+    ctk.CTkLabel(brand, text="E", width=52, height=52, corner_radius=15,
+                 fg_color="#3478F6", text_color="white",
+                 font=ctk.CTkFont(family="Segoe UI", size=26, weight="bold")
+                 ).pack(pady=(22, 8))
+    ctk.CTkLabel(brand, text="ETHIOMOVE", text_color="white",
+                 font=ctk.CTkFont(family="Segoe UI", size=19, weight="bold")
+                 ).pack()
+    ctk.CTkLabel(win, text="Public transport, made easier",
+                 text_color="#738397",
+                 font=ctk.CTkFont(family="Segoe UI", size=11)
+                 ).pack(pady=(18, 12))
+
+    form = ctk.CTkFrame(win, fg_color="white", corner_radius=18)
+    form.pack(fill="x", padx=34, pady=4)
+    ctk.CTkLabel(form, text="Welcome back", text_color="#192D45",
+                 font=ctk.CTkFont(family="Segoe UI", size=21, weight="bold")
+                 ).pack(anchor="w", padx=24, pady=(22, 3))
+    ctk.CTkLabel(form, text="Sign in to your EthioMove workspace",
+                 text_color="#738397",
+                 font=ctk.CTkFont(family="Segoe UI", size=10)
+                 ).pack(anchor="w", padx=24, pady=(0, 18))
+
+    ctk.CTkLabel(form, text="USERNAME", text_color="#526579",
+                 font=ctk.CTkFont(family="Segoe UI", size=9, weight="bold")
+                 ).pack(anchor="w", padx=24)
+    username = ctk.CTkEntry(form, height=42, placeholder_text="Enter your username",
+                            corner_radius=9, border_color="#DCE5EF")
+    username.pack(fill="x", padx=24, pady=(5, 14))
+    ctk.CTkLabel(form, text="PASSWORD", text_color="#526579",
+                 font=ctk.CTkFont(family="Segoe UI", size=9, weight="bold")
+                 ).pack(anchor="w", padx=24)
+    password = ctk.CTkEntry(form, height=42, show="•",
+                            placeholder_text="Enter your password",
+                            corner_radius=9, border_color="#DCE5EF")
+    password.pack(fill="x", padx=24, pady=(5, 8))
+    msg = ctk.CTkLabel(form, text="", text_color="#C04444",
+                       font=ctk.CTkFont(family="Segoe UI", size=10))
+    msg.pack(anchor="w", padx=24, pady=(0, 2))
+
+    def submit(event=None):
+        try:
+            user = verify(username.get(), password.get())
+        except Exception as exc:
+            msg.configure(text="Sign-in could not be completed: " + str(exc))
+            return
+        if not user:
+            msg.configure(text="Incorrect username or password.")
+            password.delete(0, "end")
+            password.focus_set()
+            return
+        result["user"] = user
+        win.grab_release()
+        win.destroy()
+
+    ctk.CTkButton(form, text="Sign in", height=43, corner_radius=10,
+                  fg_color="#3478F6", hover_color="#2864D6",
+                  font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                  command=submit).pack(fill="x", padx=24, pady=(10, 22))
+    password.bind("<Return>", submit)
+
     def register():
-        dialog=tk.Toplevel(win);dialog.title("Create passenger account");dialog.configure(bg="#F3F6FA");dialog.transient(win);dialog.grab_set()
-        fields={}
-        for label,key in [("Full name","name"),("Username","username"),("Email","email"),("Phone","phone"),("Password (8+ characters)","password")]:
-            tk.Label(dialog,text=label,bg="#F3F6FA",fg="#192D45").pack(anchor="w",padx=18,pady=(9,2))
-            e=tk.Entry(dialog,width=38,show="•" if key=="password" else "");e.pack(padx=18,ipady=5);fields[key]=e
+        dialog = ctk.CTkToplevel(win)
+        dialog.title("Create passenger account")
+        dialog.geometry("430x560")
+        dialog.resizable(False, False)
+        dialog.transient(win)
+        dialog.grab_set()
+        fields = {}
+        ctk.CTkLabel(dialog, text="Create passenger account",
+                     font=ctk.CTkFont(family="Segoe UI", size=20, weight="bold")
+                     ).pack(anchor="w", padx=24, pady=(24, 12))
+        for label, key, secret in [
+            ("Full name", "name", False), ("Username", "username", False),
+            ("Email", "email", False), ("Phone", "phone", False),
+            ("Password (8+ characters)", "password", True)
+        ]:
+            ctk.CTkLabel(dialog, text=label, anchor="w").pack(fill="x", padx=24, pady=(9, 3))
+            entry = ctk.CTkEntry(dialog, height=38, show="•" if secret else "")
+            entry.pack(fill="x", padx=24)
+            fields[key] = entry
+
         def save():
             try:
-                create_user(fields["username"].get(),fields["password"].get(),fields["name"].get(),fields["email"].get(),fields["phone"].get(),"user")
-                messagebox.showinfo("Account created","You can now sign in.",parent=dialog);dialog.destroy()
-            except Exception as ex:messagebox.showerror("Registration",str(ex),parent=dialog)
-        ttk.Button(dialog,text="Create account",command=save).pack(pady=16)
-    ttk.Button(win,text="Create a passenger account",command=register).pack(pady=18)
-    username.focus_set();win.wait_window()
+                create_user(fields["username"].get(), fields["password"].get(),
+                            fields["name"].get(), fields["email"].get(),
+                            fields["phone"].get(), "user")
+                messagebox.showinfo("Account created", "You can now sign in.", parent=dialog)
+                dialog.grab_release()
+                dialog.destroy()
+            except Exception as exc:
+                messagebox.showerror("Registration", str(exc), parent=dialog)
+
+        ctk.CTkButton(dialog, text="Create account", command=save,
+                      height=42).pack(fill="x", padx=24, pady=22)
+
+    ctk.CTkButton(win, text="Create a passenger account",
+                  fg_color="transparent", text_color="#3478F6",
+                  hover_color="#E7EFFB", command=register
+                  ).pack(pady=15)
+    win.update_idletasks()
+    x = max(0, (win.winfo_screenwidth() - win.winfo_width()) // 2)
+    y = max(0, (win.winfo_screenheight() - win.winfo_height()) // 2)
+    win.geometry(f"+{x}+{y}")
+    username.focus_set()
+    win.wait_window()
     return result["user"]
 
 def create_first_admin(root):

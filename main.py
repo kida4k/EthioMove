@@ -106,10 +106,42 @@ class EthioMoveApp:
                     ).pack(anchor="w",padx=20,pady=(0,8))
         return f
     def show_page(self,name):
+        pages={"Overview":self.dashboard,"Live map":self.map_page,"Plan a trip":self.planner,
+               "Routes":self.routes_page,"Fleet":self.fleet_page,"Fares":self.fares_page,
+               "Assistant":self.assistant_page,"Analytics":self.analytics_page,
+               "Manage data":self.admin_page}
+        if name not in pages:
+            raise ValueError("Unknown EthioMove page: " + str(name))
         self.page=name
-        for n,b in self.nav.items():b.configure(fg_color=P["nav2"] if n==name else "transparent",text_color="white" if n==name else "#D6E1EC")
+        for n,b in self.nav.items():
+            b.configure(fg_color=P["nav2"] if n==name else "transparent",
+                        text_color="white" if n==name else "#D6E1EC")
         self.clear()
-        {"Overview":self.dashboard,"Live map":self.map_page,"Plan a trip":self.planner,"Routes":self.routes_page,"Fleet":self.fleet_page,"Fares":self.fares_page,"Assistant":self.assistant_page,"Analytics":self.analytics_page,"Manage data":self.admin_page}[name]()
+        try:
+            pages[name]()
+        except Exception:
+            details=traceback.format_exc()
+            try:
+                from pathlib import Path
+                with Path(__file__).resolve().with_name("startup_error.txt").open("a",encoding="utf-8") as log:
+                    log.write("\n\n--- Page error: " + name + " ---\n" + details)
+            except OSError:
+                pass
+            self.clear()
+            card=ctk.CTkFrame(self.area,fg_color=P["white"],corner_radius=18)
+            card.pack(fill="both",expand=True,padx=12,pady=12)
+            ctk.CTkLabel(card,text=name + " could not be displayed",
+                         text_color="#B54747",
+                         font=ctk.CTkFont(family=FONT,size=21,weight="bold")
+                         ).pack(anchor="w",padx=26,pady=(26,8))
+            ctk.CTkLabel(card,text="The rest of EthioMove is still running. A diagnostic report was saved to startup_error.txt.",
+                         text_color=P["muted"],font=ctk.CTkFont(family=FONT,size=11),
+                         wraplength=700,justify="left"
+                         ).pack(anchor="w",padx=26,pady=(0,18))
+            ctk.CTkButton(card,text="Return to overview",
+                          command=lambda:self.show_page("Overview"),
+                          fg_color=P["blue"],hover_color=P["nav2"]
+                          ).pack(anchor="w",padx=26,pady=(0,26))
     def draw_map(self,cv):
         cv.delete("all"); w=max(cv.winfo_width(),500); h=max(cv.winfo_height(),280)
         for x in range(20,w,48):cv.create_line(x,20,x,h-15,fill="#EDF2F7")
@@ -364,39 +396,78 @@ class EthioMoveApp:
         except Exception as ex: messagebox.showerror("GTFS import failed",str(ex))
 
 if __name__=="__main__":
+    from pathlib import Path
+
     ctk.set_appearance_mode("light")
     ctk.set_default_color_theme("blue")
-    root=ctk.CTk()
-    root.withdraw()
+    root = ctk.CTk()
+    root.title("EthioMove | Urban Mobility")
+    root.geometry("1380x860")
+    root.minsize(1100, 720)
+    root.configure(fg_color=P["bg"])
+
+    error_file = Path(__file__).resolve().with_name("startup_error.txt")
+    startup_log = Path(__file__).resolve().with_name("startup_trace.txt")
+
+    def trace_startup(message):
+        try:
+            with startup_log.open("a", encoding="utf-8") as log:
+                log.write(message + "\\n")
+        except OSError:
+            pass
+
+    # Keep the root window alive and visible while the modal sign-in dialog
+    # is open. A withdrawn root can make startup appear to vanish on some
+    # Windows/Tk combinations when the last visible Toplevel is destroyed.
+    startup_panel = ctk.CTkFrame(root, fg_color=P["bg"], corner_radius=0)
+    startup_panel.pack(fill="both", expand=True)
+    ctk.CTkLabel(
+        startup_panel, text="E", width=64, height=64, corner_radius=18,
+        fg_color=P["blue"], text_color="white",
+        font=ctk.CTkFont(family=FONT, size=30, weight="bold")
+    ).pack(pady=(220, 18))
+    ctk.CTkLabel(
+        startup_panel, text="EthioMove", text_color=P["ink"],
+        font=ctk.CTkFont(family=FONT, size=28, weight="bold")
+    ).pack()
+    ctk.CTkLabel(
+        startup_panel, text="Preparing secure sign-in…",
+        text_color=P["muted"], font=ctk.CTkFont(family=FONT, size=12)
+    ).pack(pady=(8, 0))
+    root.update_idletasks()
+    trace_startup("Root window created; preparing authentication.")
 
     def report_error(exc_type, exc_value, exc_traceback):
-        details="".join(traceback.format_exception(exc_type, exc_value, exc_traceback))
+        details = "".join(traceback.format_exception(exc_type, exc_value, exc_traceback))
         try:
-            with open("startup_error.txt","w",encoding="utf-8") as log:
-                log.write(details)
-        except Exception:
+            error_file.write_text(details, encoding="utf-8")
+        except OSError:
             pass
         try:
             messagebox.showerror(
                 "EthioMove error",
-                "EthioMove encountered an error. The full details were saved to startup_error.txt.\\n\\n"+details[-3500:],
+                "EthioMove encountered a problem. The details are saved here:\n"
+                + str(error_file) + "\n\n" + details[-2500:],
                 parent=root
             )
         except Exception:
             pass
 
-    root.report_callback_exception=report_error
+    root.report_callback_exception = report_error
 
     try:
-        if count_users()==0 and not create_first_admin(root):
+        trace_startup("Checking local accounts.")
+        if count_users() == 0 and not create_first_admin(root):
+            trace_startup("Initial administrator setup cancelled.")
             root.destroy()
             raise SystemExit
-        user=authenticate(root)
+        trace_startup("Opening sign-in dialog.")
+        user = authenticate(root)
         if not user:
+            trace_startup("Sign-in dialog closed without an authenticated user.")
             root.destroy()
             raise SystemExit
-        root.deiconify()
-        app=EthioMoveApp(root,user)
+        trace_startup("Authentication succeeded for user ID " + str(user.get("id", "unknown")) + ".")
     except SystemExit:
         raise
     except Exception:
@@ -407,4 +478,43 @@ if __name__=="__main__":
             pass
         raise SystemExit(1)
 
+    # Show a real loading screen and enter Tk's event loop before building the
+    # dashboard. This prevents a blank window during slow initialization and
+    # ensures startup errors are caught by report_callback_exception.
+    def start_application():
+        try:
+            trace_startup("Building the main application and dashboard.")
+            startup_panel.destroy()
+            app = EthioMoveApp(root, user)
+            root.app = app
+            trace_startup("Main application initialized successfully.")
+        except Exception:
+            exc = sys.exc_info()
+            trace_startup("Application startup failed: " + repr(exc[1]))
+            report_error(*exc)
+            for child in root.winfo_children():
+                child.destroy()
+            error_panel = ctk.CTkFrame(root, fg_color=P["white"], corner_radius=18)
+            error_panel.pack(fill="both", expand=True, padx=80, pady=70)
+            ctk.CTkLabel(
+                error_panel, text="EthioMove could not finish starting",
+                text_color="#B54747",
+                font=ctk.CTkFont(family=FONT, size=22, weight="bold")
+            ).pack(anchor="w", padx=28, pady=(28, 8))
+            ctk.CTkLabel(
+                error_panel,
+                text="A startup report has been saved to:\n" + str(error_file)
+                     + "\n\nOpen that file and send it to support so the exact issue can be fixed.",
+                text_color=P["muted"], justify="left",
+                font=ctk.CTkFont(family=FONT, size=12)
+            ).pack(anchor="w", padx=28, pady=(0, 24))
+            ctk.CTkButton(
+                error_panel, text="Close EthioMove",
+                command=root.destroy, fg_color=P["nav"],
+                hover_color=P["nav2"]
+            ).pack(anchor="w", padx=28, pady=(0, 28))
+
+    trace_startup("Scheduling dashboard startup.")
+    root.after(120, start_application)
+    trace_startup("Entering Tk main event loop.")
     root.mainloop()
