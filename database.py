@@ -1,9 +1,10 @@
 """SQLite storage for the EthioMove school-project prototype."""
 import json
+import os
 import sqlite3
 from pathlib import Path
 
-DB_PATH = Path(__file__).with_name("ethiomove.db")
+DB_PATH = Path(os.environ.get("ETHIOMOVE_DB_PATH", str(Path(__file__).with_name("ethiomove.db")))).expanduser()
 
 SEED_STOPS = ["Bole", "Megenagna", "Piassa", "Mexico", "Merkato"]
 SEED_ROUTES = [
@@ -16,6 +17,7 @@ SEED_ROUTES = [
 class TransportDB:
     def __init__(self, path=DB_PATH):
         self.path = str(path)
+        Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self.initialize()
 
     def connect(self):
