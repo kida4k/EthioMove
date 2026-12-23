@@ -24,14 +24,19 @@ if count_users() == 0 and os.environ.get("ETHIOMOVE_ADMIN_USERNAME") and os.envi
                 os.environ.get("ETHIOMOVE_ADMIN_EMAIL", "admin@example.invalid"),
                 os.environ.get("ETHIOMOVE_ADMIN_PHONE", "Not provided"), "admin")
 
-# Import the bundled GTFS feed on first deployment when the data folder is present.
-existing_routes = db.get_routes()
-if not existing_routes or any(not route.get("source") for route in existing_routes):
-    try:
-        from gtfs_importer import import_bus_feed
-        import_bus_feed(db)
-    except (FileNotFoundError, RuntimeError, ValueError) as exc:
-        app.logger.warning("GTFS import skipped: %s", exc)
+# Manual starter network only. GTFS is intentionally disabled.
+db.seed_manual_network(60)
+
+def admin_required(fn):
+    @wraps(fn)
+    def wrapped(*args, **kwargs):
+        user = session.get("user")
+        if not user:
+            return jsonify({"error": "Please sign in."}), 401
+        if user.get("role") != "admin":
+            return jsonify({"error": "Administrator access required."}), 403
+        return fn(*args, **kwargs)
+    return wrapped
 
 def login_required(fn):
     @wraps(fn)
@@ -96,6 +101,56 @@ def overview():
 def routes_api():
     routes, _ = get_network()
     return jsonify(routes)
+
+@app.post("/api/admin/routes")
+@admin_required
+def save_route_api():
+    data = request.get_json(silent=True) or {}
+    try:
+        route_id = data.get("id")
+        stops = data.get("stops") or []
+        if isinstance(stops, str):
+            stops = [s.strip() for s in stops.split(",") if s.strip()]
+        db.save_route(int(route_id) if route_id else None, str(data.get("name", "")), stops,
+                      int(data.get("minutes", 0)), int(data.get("wait", 0)),
+                      str(data.get("capacity", "Not set")), float(data.get("fare", 0)))
+        if route_id:
+            with db.connect() as con:
+                con.execute("UPDATE routes SET source='Manual entry' WHERE id=?", (int(route_id),))
+        else:
+            with db.connect() as con:
+                con.execute("UPDATE routes SET source='Manual entry' WHERE id=(SELECT MAX(id) FROM routes)")
+        return jsonify({"ok": True})
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 400
+
+@app.delete("/api/admin/routes/<int:route_id>")
+@admin_required
+def delete_route_api(route_id):
+    db.delete_route(route_id)
+    return jsonify({"ok": True})
+
+@app.get("/api/admin/buses-list")
+@admin_required
+def buses_list_api():
+    return jsonify(db.get_vehicles())
+
+@app.post("/api/admin/buses")
+@admin_required
+def save_bus_api():
+    data = request.get_json(silent=True) or {}
+    try:
+        db.save_vehicle(data.get("old_name"), str(data.get("name", "")),
+                        str(data.get("route", "")), str(data.get("status", "Active")))
+        return jsonify({"ok": True})
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 400
+
+@app.delete("/api/admin/buses/<path:name>")
+@admin_required
+def delete_bus_api(name):
+    db.delete_vehicle(name)
+    return jsonify({"ok": True})
 
 @app.get("/api/stops")
 @login_required
