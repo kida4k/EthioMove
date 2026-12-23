@@ -401,12 +401,41 @@ if __name__=="__main__":
     ctk.set_appearance_mode("light")
     ctk.set_default_color_theme("blue")
     root = ctk.CTk()
-    root.withdraw()
     root.title("EthioMove | Urban Mobility")
     root.geometry("1380x860")
     root.minsize(1100, 720)
+    root.configure(fg_color=P["bg"])
 
     error_file = Path(__file__).resolve().with_name("startup_error.txt")
+    startup_log = Path(__file__).resolve().with_name("startup_trace.txt")
+
+    def trace_startup(message):
+        try:
+            with startup_log.open("a", encoding="utf-8") as log:
+                log.write(message + "\\n")
+        except OSError:
+            pass
+
+    # Keep the root window alive and visible while the modal sign-in dialog
+    # is open. A withdrawn root can make startup appear to vanish on some
+    # Windows/Tk combinations when the last visible Toplevel is destroyed.
+    startup_panel = ctk.CTkFrame(root, fg_color=P["bg"], corner_radius=0)
+    startup_panel.pack(fill="both", expand=True)
+    ctk.CTkLabel(
+        startup_panel, text="E", width=64, height=64, corner_radius=18,
+        fg_color=P["blue"], text_color="white",
+        font=ctk.CTkFont(family=FONT, size=30, weight="bold")
+    ).pack(pady=(220, 18))
+    ctk.CTkLabel(
+        startup_panel, text="EthioMove", text_color=P["ink"],
+        font=ctk.CTkFont(family=FONT, size=28, weight="bold")
+    ).pack()
+    ctk.CTkLabel(
+        startup_panel, text="Preparing secure sign-in…",
+        text_color=P["muted"], font=ctk.CTkFont(family=FONT, size=12)
+    ).pack(pady=(8, 0))
+    root.update_idletasks()
+    trace_startup("Root window created; preparing authentication.")
 
     def report_error(exc_type, exc_value, exc_traceback):
         details = "".join(traceback.format_exception(exc_type, exc_value, exc_traceback))
@@ -427,13 +456,18 @@ if __name__=="__main__":
     root.report_callback_exception = report_error
 
     try:
+        trace_startup("Checking local accounts.")
         if count_users() == 0 and not create_first_admin(root):
+            trace_startup("Initial administrator setup cancelled.")
             root.destroy()
             raise SystemExit
+        trace_startup("Opening sign-in dialog.")
         user = authenticate(root)
         if not user:
+            trace_startup("Sign-in dialog closed without an authenticated user.")
             root.destroy()
             raise SystemExit
+        trace_startup("Authentication succeeded for user ID " + str(user.get("id", "unknown")) + ".")
     except SystemExit:
         raise
     except Exception:
@@ -447,30 +481,16 @@ if __name__=="__main__":
     # Show a real loading screen and enter Tk's event loop before building the
     # dashboard. This prevents a blank window during slow initialization and
     # ensures startup errors are caught by report_callback_exception.
-    root.deiconify()
-    loading = ctk.CTkFrame(root, fg_color=P["bg"], corner_radius=0)
-    loading.pack(fill="both", expand=True)
-    ctk.CTkLabel(
-        loading, text="E", width=64, height=64, corner_radius=18,
-        fg_color=P["blue"], text_color="white",
-        font=ctk.CTkFont(family=FONT, size=30, weight="bold")
-    ).pack(pady=(220, 18))
-    ctk.CTkLabel(
-        loading, text="EthioMove", text_color=P["ink"],
-        font=ctk.CTkFont(family=FONT, size=28, weight="bold")
-    ).pack()
-    ctk.CTkLabel(
-        loading, text="Preparing your Addis Ababa transport workspace…",
-        text_color=P["muted"], font=ctk.CTkFont(family=FONT, size=12)
-    ).pack(pady=(8, 0))
-
     def start_application():
         try:
-            loading.destroy()
+            trace_startup("Building the main application and dashboard.")
+            startup_panel.destroy()
             app = EthioMoveApp(root, user)
             root.app = app
+            trace_startup("Main application initialized successfully.")
         except Exception:
             exc = sys.exc_info()
+            trace_startup("Application startup failed: " + repr(exc[1]))
             report_error(*exc)
             for child in root.winfo_children():
                 child.destroy()
@@ -494,5 +514,7 @@ if __name__=="__main__":
                 hover_color=P["nav2"]
             ).pack(anchor="w", padx=28, pady=(0, 28))
 
+    trace_startup("Scheduling dashboard startup.")
     root.after(120, start_application)
+    trace_startup("Entering Tk main event loop.")
     root.mainloop()
