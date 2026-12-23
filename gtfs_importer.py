@@ -50,6 +50,8 @@ def _find_gtfs_dir():
             root / "gtfs-2026",
             root / "Data" / "GTFS-2026" / "combined",
             root / "Data" / "GTFS-2026",
+            root / "Data" / "gtfs",
+            root / "data" / "gtfs",
         ))
     for folder in candidates:
         if (folder / "routes.txt").is_file() and (folder / "stops.txt").is_file():
@@ -68,7 +70,7 @@ def _find_gtfs_dir():
                 for candidate in (target, target / "combined"):
                     if (candidate / "routes.txt").is_file() and (candidate / "stops.txt").is_file():
                         return candidate
-    raise FileNotFoundError("GTFS data missing. Add data/gtfs-2026/combined/network.json.gz or the combined GTFS text files.")
+    raise FileNotFoundError("GTFS data missing. Expected Data/gtfs/routes.txt, stops.txt, trips.txt and stop_times.txt.")
 
 def _rows(folder, name, required=True):
     path = folder / name
@@ -149,7 +151,11 @@ def _import_text_feed():
                 "shape": geometry})
     if not records:
         raise RuntimeError("GTFS files were found, but no usable bus route directions could be imported.")
-    return records, details
+    # The project agreed to publish a manageable set of 60 genuine GTFS directions.
+    # Sort deterministically by the source route code; never create placeholder routes.
+    records.sort(key=lambda item: (str(item.get("code", "")).casefold(),
+                                   str(item.get("direction_id", ""))))
+    return records[:60], details
 
 def import_bus_feed(db):
     packaged = _read_package()
