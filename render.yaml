@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: ethiomove-web
+    runtime: python
+    plan: starter
+    branch: web-version
+    buildCommand: pip install -r requirements-render.txt
+    startCommand: gunicorn --workers 1 --threads 4 --timeout 120 web_app:app
+    healthCheckPath: /
+    disk:
+      name: ethiomove-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: ETHIOMOVE_DB_PATH
+        value: /var/data/ethiomove.db
+      - key: ETHIOMOVE_SESSION_SECRET
+        generateValue: true
+      - key: ETHIOMOVE_ADMIN_USERNAME
+        sync: false
+      - key: ETHIOMOVE_ADMIN_PASSWORD
+        sync: false
+      - key: ETHIOMOVE_ADMIN_NAME
+        value: EthioMove Administrator
+      - key: ETHIOMOVE_ADMIN_EMAIL
+        sync: false
+      - key: ETHIOMOVE_ADMIN_PHONE
+        sync: false

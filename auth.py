@@ -1,7 +1,7 @@
 """Simple local account authentication for EthioMove."""
 import hashlib, hmac, os, secrets, sqlite3
 from pathlib import Path
-DB = Path(__file__).with_name("ethiomove.db")
+DB = Path(os.environ.get("ETHIOMOVE_DB_PATH", str(Path(__file__).with_name("ethiomove.db")))).expanduser()
 
 def _hash(password, salt=None):
     salt = salt or secrets.token_bytes(16)
@@ -9,6 +9,7 @@ def _hash(password, salt=None):
     return salt.hex(), digest.hex()
 
 def setup():
+    DB.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(DB) as con:
         con.execute("""CREATE TABLE IF NOT EXISTS users(
             id INTEGER PRIMARY KEY, username TEXT UNIQUE COLLATE NOCASE NOT NULL,
