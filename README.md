@@ -1,7 +1,7 @@
 # EthioMove
-**Smart Public Transportation Tracking and Scheduling System — Python desktop school-project prototype**
+**Smart Public Transportation Planning and Information — desktop and web school-project prototype**
 
-EthioMove is a Python, Tkinter and SQLite student prototype. It can import AddisMap + DT4A GTFS 2026 bus route data through the Dandii public repository. Vehicle locations and occupancy remain simulated.
+EthioMove includes a Python desktop app and a Flask web app. Both use the Addis Ababa GTFS 2026 feed in `Data/gtfs/` and import 60 real route directions with ordered stops. Vehicle locations and occupancy remain simulated.
 
 ## Features
 - Redesigned desktop dashboard with a dark navigation rail, clean header, status indicators, and summary cards.
@@ -11,12 +11,12 @@ EthioMove is a Python, Tkinter and SQLite student prototype. It can import Addis
 - Journey planner that searches imported GTFS stop sequences (travel times are estimates).
 - Route directory with bus route codes and calculated route distances where GTFS geometry is available.
 
-- Fare information page with illustrative sample fares.
+- Fare information page with distance-based estimated ETB fares (not official operator tariffs).
 - Offline journey assistant for common questions about the sample data.
 - Local username/password accounts, first-run administrator setup, passenger registration and administrator-only data management.
 - SQLite database that saves route and stop changes between launches.
 
-## Run on Windows
+## Run the desktop app on Windows
 1. Download or clone the repository.
 2. Keep all project files in the same folder, including `map_view.py` and `requirements.txt`.
 3. Open Command Prompt in that folder.
@@ -37,13 +37,16 @@ On first launch, create the administrator account. The app stores local account 
 ## Project files
 - `main.py` — Tkinter interface, pages, journey planner, assistant and admin tools.
 - `database.py` — SQLite database and data operations.
-- `routes.py` — original sample route data (kept as a reference data file).
+- `Data/gtfs/` — source GTFS route, stop, trip, stop-time and shape files. `gtfs_importer.py` — imports 60 selected real bus route directions and estimates fares.
 - `gps_simulator.py` — simulated vehicle movement.
 - `map_view.py` — Tkinter OpenStreetMap view centred on Addis Ababa.
 - `requirements.txt` — third-party map widget dependency.
 
+## Web app and Render
+The Flask web app is on the `web-version` branch. Follow `README-WEB.md` for local use and `README-RENDER.md` for Render deployment. The web branch uses a persistent disk for SQLite on Render; configure the administrator environment variables and session secret before deployment.
+
 ## Important limitations
-This is a school-project prototype, not a live transport service. GTFS route names, stop sequences and geometry are imported reference data. Estimated travel times are derived from distance, not official schedules. Fare data is not supplied by this import. Vehicle IDs are simulated and do not identify physical buses. Vehicle positions and passenger levels are simulated. The Live Map defaults to satellite imagery and can switch to OpenStreetMap street tiles. Its currently rendered route and stop overlays are illustrative, not a complete GTFS geometry visualization. The assistant works offline with built-in responses. Optional Gemini AI mode can be enabled by setting `GEMINI_API_KEY` before starting the app. `ETHIOMOVE_GEMINI_MODEL` can optionally select another Gemini model. Keep the key private and never commit it to GitHub. The AI assistant can only be used when an appropriate API key and internet connection are available. The app does not connect to real GPS devices, buses, transport operators, passenger-counting sensors, live traffic, or a real-time public transport feed.
+This is a school-project prototype, not a live transport service. GTFS route names, stop sequences and geometry are imported reference data. Estimated travel times are derived from distance, not official schedules. Fares are estimated from route geometry using distance bands and are not official operator tariffs. Vehicle IDs are simulated and do not identify physical buses. Vehicle positions and passenger levels are simulated. The Live Map defaults to satellite imagery and can switch to OpenStreetMap street tiles. Its currently rendered route and stop overlays are illustrative, not a complete GTFS geometry visualization. The assistant works offline with built-in responses. Optional Gemini AI mode can be enabled by setting `GEMINI_API_KEY` before starting the app. `ETHIOMOVE_GEMINI_MODEL` can optionally select another Gemini model. Keep the key private and never commit it to GitHub. The AI assistant can only be used when an appropriate API key and internet connection are available. The app does not connect to real GPS devices, buses, transport operators, passenger-counting sensors, live traffic, or a real-time public transport feed.
 
 A real deployment would require verified route and fare data, operator permission, authorized GPS/location feeds or hardware, reliable communications, privacy safeguards, and further testing.
 
