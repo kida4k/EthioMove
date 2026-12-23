@@ -94,6 +94,9 @@ class TransportDB:
 
     def delete_route(self, route_id):
         with self.connect() as con:
+            row = con.execute("SELECT name FROM routes WHERE id=?", (route_id,)).fetchone()
+            if row:
+                con.execute("DELETE FROM vehicles WHERE route_name=?", (row[0],))
             con.execute("DELETE FROM routes WHERE id=?", (route_id,))
 
     def get_vehicles(self):
