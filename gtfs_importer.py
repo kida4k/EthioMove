@@ -1,12 +1,13 @@
-"""Import Addis Ababa's GTFS 2026 bus network and estimate fares for the demo."""
+"""Import the Addis Ababa GTFS bus network, preserving route directions and stop geometry."""
 import csv
 import math
 import tempfile
 import zipfile
+from collections import Counter
 from pathlib import Path
 
 ATTRIBUTION = "GTFS 2026 Addis Ababa bus feed"
-FARE_BASIS = "Estimated ETB fare by full-route distance; not an official operator tariff."
+FARE_BASIS = "Estimated ETB fare by full-direction distance; not an official operator tariff."
 
 def _find_gtfs_dir():
     app_dir = Path(__file__).resolve().parent
@@ -19,10 +20,12 @@ def _find_gtfs_dir():
             root / "data" / "gtfs-2026",
             root / "gtfs-2026",
             root / "Data" / "GTFS-2026" / "combined",
+            root / "Data" / "GTFS-2026",
         ))
     for folder in candidates:
         if (folder / "routes.txt").is_file() and (folder / "stops.txt").is_file():
             return folder
+
     archives = []
     for root in roots:
         archives.extend((
@@ -34,13 +37,18 @@ def _find_gtfs_dir():
             target = Path(tempfile.gettempdir()) / "ethiomove-gtfs-2026"
             target.mkdir(parents=True, exist_ok=True)
             with zipfile.ZipFile(archive) as bundle:
-                allowed = {"agency.txt", "routes.txt", "stops.txt", "trips.txt", "stop_times.txt", "shapes.txt"}
+                # Extract the complete combined feed, including calendars and frequencies.
                 for member in bundle.namelist():
-                    if Path(member).name in allowed and Path(member).name == member:
+                    path = Path(member)
+                    if path.name.endswith(".txt") and len(path.parts) <= 2:
                         bundle.extract(member, target)
-            if (target / "routes.txt").is_file() and (target / "stops.txt").is_file():
-                return target
-    raise FileNotFoundError("GTFS feed not found. Add routes.txt, stops.txt, trips.txt and stop_times.txt under data/gtfs-2026/combined/.")
+            for candidate in (target, target / "combined"):
+                if (candidate / "routes.txt").is_file() and (candidate / "stops.txt").is_file():
+                    return candidate
+    raise FileNotFoundError(
+        "GTFS feed not found. Place the combined GTFS files in "
+        "Data/GTFS-2026/combined/ or data/gtfs-2026/combined/."
+    )
 
 def _rows(folder, name, required=True):
     path = folder / name
@@ -63,7 +71,7 @@ def _distance(points):
     return total
 
 def estimate_route_fare(distance_km):
-    """Illustrative one-way fare estimate, rounded to simple ETB bands."""
+    """Illustrative one-way fare estimate, not an official tariff."""
     km = max(0.0, float(distance_km or 0))
     if km <= 5: return 10.0
     if km <= 10: return 15.0
@@ -74,55 +82,120 @@ def estimate_route_fare(distance_km):
 
 def import_bus_feed(db):
     folder = _find_gtfs_dir()
-    routes = [r for r in _rows(folder, "routes.txt") if r.get("route_type") == "3"]
-    stops = {s["stop_id"]: s for s in _rows(folder, "stops.txt")}
-    trips = {}
-    for trip in _rows(folder, "trips.txt"):
-        trips.setdefault(trip["route_id"], []).append(trip)
+    routes = [r for r in _rows(folder, "routes.txt")
+              if str(r.get("route_type", "")).strip() == "3"]
+    stop_rows = _rows(folder, "stops.txt")
+    stops = {s["stop_id"]: s for s in stop_rows if s.get("stop_id")}
+    trips = _rows(folder, "trips.txt")
+    trips_by_route_direction = {}
+    for trip in trips:
+        key = (trip.get("route_id", ""), trip.get("direction_id", "0") or "0")
+        trips_by_route_direction.setdefault(key, []).append(trip)
+
     stop_times = {}
     for item in _rows(folder, "stop_times.txt"):
         stop_times.setdefault(item["trip_id"], []).append(item)
+
     shapes = {}
     for item in _rows(folder, "shapes.txt", required=False):
         sid = item.get("shape_id")
         if sid:
-            shapes.setdefault(sid, []).append((int(item.get("shape_pt_sequence") or 0),
-                float(item["shape_pt_lat"]), float(item["shape_pt_lon"])))
-    records = []
-    for route in routes:
-        choices = trips.get(route["route_id"], [])
-        best = None
-        for trip in choices:
-            seq = sorted(stop_times.get(trip["trip_id"], []),
-                         key=lambda x: int(x.get("stop_sequence") or 0))
-            if best is None or len(seq) > len(best): best = seq
-        if not best: continue
-        stop_names, coords = [], []
-        for item in best:
-            stop = stops.get(item["stop_id"])
-            if not stop: continue
-            name = (stop.get("stop_name") or item["stop_id"]).strip()
-            if name and (not stop_names or stop_names[-1] != name): stop_names.append(name)
             try:
-                point = (float(stop["stop_lat"]), float(stop["stop_lon"]))
-                if not coords or point != coords[-1]: coords.append(point)
-            except (ValueError, KeyError): pass
-        if len(stop_names) < 2: continue
-        shape_id = next((t.get("shape_id") for t in choices if t.get("shape_id") in shapes), None)
-        if shape_id:
-            coords = [(p[1], p[2]) for p in sorted(shapes[shape_id])]
-        distance = round(_distance(coords), 2) if len(coords) > 1 else 0.0
-        code = (route.get("route_short_name") or route["route_id"]).strip()
-        records.append({
-            "code": code, "name": (route.get("route_long_name") or code).strip(),
-            "stops": stop_names, "distance_km": distance,
-            "fare": estimate_route_fare(distance), "route_id": route["route_id"],
-            "source": ATTRIBUTION + " | " + FARE_BASIS, "shape": coords
+                shapes.setdefault(sid, []).append((
+                    int(item.get("shape_pt_sequence") or 0),
+                    float(item["shape_pt_lat"]), float(item["shape_pt_lon"])
+                ))
+            except (TypeError, ValueError, KeyError):
+                continue
+
+    # Frequencies are retained as descriptive headway metadata where available.
+    frequency_rows = _rows(folder, "frequencies.txt", required=False)
+    headways = {}
+    for row in frequency_rows:
+        try:
+            seconds = int(row.get("headway_secs") or 0)
+            if seconds > 0:
+                headways.setdefault(row.get("trip_id", ""), []).append(round(seconds / 60))
+        except (TypeError, ValueError):
+            pass
+
+    records = []
+    stop_details = []
+    for stop in stop_rows:
+        try:
+            lat, lon = float(stop.get("stop_lat", "")), float(stop.get("stop_lon", ""))
+        except (TypeError, ValueError):
+            lat, lon = None, None
+        stop_details.append({
+            "id": stop.get("stop_id", ""),
+            "name": (stop.get("stop_name") or stop.get("stop_id") or "").strip(),
+            "latitude": lat, "longitude": lon,
         })
+
+    for route in routes:
+        route_id = route.get("route_id", "")
+        direction_groups = {
+            direction: choices
+            for (rid, direction), choices in trips_by_route_direction.items()
+            if rid == route_id
+        }
+        for direction_id, choices in sorted(direction_groups.items()):
+            candidates = []
+            for trip in choices:
+                seq = sorted(
+                    stop_times.get(trip.get("trip_id", ""), []),
+                    key=lambda x: int(x.get("stop_sequence") or 0)
+                )
+                if len(seq) >= 2:
+                    candidates.append((len(seq), trip, seq))
+            if not candidates:
+                continue
+            _, selected_trip, best = max(candidates, key=lambda item: item[0])
+
+            stop_names, coords = [], []
+            for item in best:
+                stop = stops.get(item.get("stop_id"))
+                if not stop:
+                    continue
+                name = (stop.get("stop_name") or item.get("stop_id") or "").strip()
+                if name and (not stop_names or stop_names[-1] != name):
+                    stop_names.append(name)
+                try:
+                    point = (float(stop["stop_lat"]), float(stop["stop_lon"]))
+                    if not coords or point != coords[-1]:
+                        coords.append(point)
+                except (ValueError, KeyError, TypeError):
+                    pass
+            if len(stop_names) < 2:
+                continue
+
+            shape_id = selected_trip.get("shape_id")
+            if shape_id and shape_id in shapes:
+                coords = [(p[1], p[2]) for p in sorted(shapes[shape_id])]
+            distance = round(_distance(coords), 2) if len(coords) > 1 else 0.0
+            code = (route.get("route_short_name") or route_id).strip()
+            direction_label = "Direction " + str(int(direction_id) + 1) if str(direction_id).isdigit() else "Direction " + str(direction_id)
+            base_name = (route.get("route_long_name") or code).strip()
+            name = base_name + " — " + direction_label
+            trip_headways = headways.get(selected_trip.get("trip_id", ""), [])
+            records.append({
+                "code": code, "name": name, "direction": direction_label,
+                "direction_id": str(direction_id), "route_id": route_id,
+                "trip_id": selected_trip.get("trip_id", ""),
+                "stops": stop_names, "distance_km": distance,
+                "fare": estimate_route_fare(distance),
+                "source": ATTRIBUTION + " | " + FARE_BASIS,
+                "shape": coords,
+                "headway_minutes": min(trip_headways) if trip_headways else None,
+            })
+
     if not records:
-        raise RuntimeError("GTFS files were found, but no usable bus routes could be imported.")
-    db.replace_gtfs_network(records)
-    return {"routes": len(records),
-            "stops": len({stop for route in records for stop in route["stops"]}),
-            "vehicles": len(records) * 2, "source_folder": str(folder),
-            "fare_basis": FARE_BASIS}
+        raise RuntimeError("GTFS files were found, but no usable bus route directions could be imported.")
+    db.replace_gtfs_network(records, stop_details=stop_details)
+    return {
+        "routes": len(records),
+        "stops": len({stop for route in records for stop in route["stops"]}),
+        "vehicles": len(records) * 2,
+        "source_folder": str(folder),
+        "fare_basis": FARE_BASIS,
+    }
