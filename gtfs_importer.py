@@ -1,6 +1,8 @@
 """Import Addis Ababa's GTFS 2026 bus network and estimate fares for the demo."""
 import csv
 import math
+import tempfile
+import zipfile
 from pathlib import Path
 
 ATTRIBUTION = "GTFS 2026 Addis Ababa bus feed"
@@ -21,6 +23,23 @@ def _find_gtfs_dir():
     for folder in candidates:
         if (folder / "routes.txt").is_file() and (folder / "stops.txt").is_file():
             return folder
+    archives = []
+    for root in roots:
+        archives.extend((
+            root / "data" / "gtfs-2026" / "combined.zip",
+            root / "Data" / "GTFS-2026" / "combined.zip",
+        ))
+    for archive in archives:
+        if archive.is_file():
+            target = Path(tempfile.gettempdir()) / "ethiomove-gtfs-2026"
+            target.mkdir(parents=True, exist_ok=True)
+            with zipfile.ZipFile(archive) as bundle:
+                allowed = {"agency.txt", "routes.txt", "stops.txt", "trips.txt", "stop_times.txt", "shapes.txt"}
+                for member in bundle.namelist():
+                    if Path(member).name in allowed and Path(member).name == member:
+                        bundle.extract(member, target)
+            if (target / "routes.txt").is_file() and (target / "stops.txt").is_file():
+                return target
     raise FileNotFoundError("GTFS feed not found. Add routes.txt, stops.txt, trips.txt and stop_times.txt under data/gtfs-2026/combined/.")
 
 def _rows(folder, name, required=True):
