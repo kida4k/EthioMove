@@ -141,6 +141,12 @@ class TransportDB:
             con.execute("DELETE FROM vehicles")
             con.execute("DELETE FROM routes")
             con.execute("DELETE FROM stops")
+            # Keep all GTFS stops, even if they are not present in selected route directions.
+            for detail in stop_details:
+                name=(detail.get("name") or "").strip()
+                if not name: continue
+                con.execute("INSERT OR IGNORE INTO stops(name,latitude,longitude,gtfs_stop_id) VALUES(?,?,?,?)",
+                    (name,detail.get("latitude"),detail.get("longitude"),detail.get("id")))
             seen = set()
             for r in records:
                 for name in r["stops"]:
