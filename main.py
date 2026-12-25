@@ -30,7 +30,7 @@ class EthioMoveApp(FeaturePages):
                 print("GTFS import complete:", import_result)
         except Exception as exc:
             print("GTFS auto-import skipped:", exc)
-        self.sim=VehicleSimulator(self.db.get_vehicles()); self.capacity=CapacityDemo(self.sim.vehicles); self.journeys=JourneyEngine(self.db); self.analytics=Analytics(self.db); self.assistant=Assistant(self.db); self.page="Overview"; self.init_feature_pages()
+        self.sim=VehicleSimulator(self.db.get_vehicles()); self.capacity=CapacityDemo(self.sim.vehicles); self.journeys=JourneyEngine(self.db); self.analytics=Analytics(self.db); self.assistant=Assistant(self.db); self.page="Overview"; self.init_feature_pages(); ctk.set_appearance_mode(self.feature_store.preferences()["theme"])
         self.style=ttk.Style()
         try:self.style.theme_use("clam")
         except tk.TclError:pass
@@ -60,7 +60,7 @@ class EthioMoveApp(FeaturePages):
         visible_pages=self.PAGES if self.user.get("role")=="admin" else [p for p in self.PAGES if p!="Manage data"]
         for name in visible_pages:
             ico=icons[self.PAGES.index(name)]
-            b=ctk.CTkButton(side,text=f"{ico}   {name}",anchor="w",height=44,corner_radius=10,
+            b=ctk.CTkButton(side,text=f"{ico}   {self.tr(name)}",anchor="w",height=44,corner_radius=10,
                 fg_color="transparent",hover_color=P["nav2"],text_color="#D6E1EC",
                 font=ctk.CTkFont(family=FONT,size=13),
                 command=lambda n=name:self.show_page(n))
@@ -186,8 +186,9 @@ class EthioMoveApp(FeaturePages):
     def clear(self):
         for w in self.area.winfo_children():w.destroy()
     def heading(self,title,sub):
-        tk.Label(self.area,text=title,bg=P["bg"],fg=P["ink"],font=(FONT,22,"bold")).pack(anchor="w")
-        tk.Label(self.area,text=sub,bg=P["bg"],fg=P["muted"],font=(FONT,9)).pack(anchor="w",pady=(4,17))
+        scale=self.feature_store.preferences()["font_scale"] if hasattr(self,"feature_store") else 10
+        tk.Label(self.area,text=self.tr(title),bg=P["bg"],fg=P["ink"],font=(FONT,scale+12,"bold")).pack(anchor="w")
+        tk.Label(self.area,text=self.tr(sub),bg=P["bg"],fg=P["muted"],font=(FONT,scale-1)).pack(anchor="w",pady=(4,17))
     def panel(self,parent,title=None,sub=None):
         f=ctk.CTkFrame(parent,fg_color=P["white"],corner_radius=16,border_width=0)
         if title:
