@@ -1,81 +1,114 @@
-# EthioMove
-**Smart Public Transportation Planning and Information — desktop and web school-project prototype**
+# EthioMove — Desktop Edition
 
-EthioMove includes a Python desktop app and a Flask web app. Both use the Addis Ababa GTFS 2026 feed in `Data/gtfs/` and import 60 real route directions with ordered stops. Vehicle locations and occupancy remain simulated.
+**Smart public-transport planning and information for Addis Ababa.**
+
+EthioMove is a Python desktop school-project prototype. It imports a selected set of Addis Ababa bus routes from the included GTFS 2026 feed, provides journey planning and estimated fares, and demonstrates vehicle movement with a local simulator.
 
 ## Features
-- Redesigned desktop dashboard with a dark navigation rail, clean header, status indicators, and summary cards.
-- Addis Ababa geographic street map using OpenStreetMap tiles, with illustrative stop markers, a sample route line and simulated vehicle markers. (The Overview still includes a compact schematic preview.)
-- Dedicated pages for journey planning, routes, fleet, fares, assistant, and data management.
 
-- Journey planner that searches imported GTFS stop sequences (travel times are estimates).
-- Route directory with bus route codes and calculated route distances where GTFS geometry is available.
+- Desktop interface built with Python, Tkinter and CustomTkinter.
+- Local username/password accounts, passenger registration and first-run administrator setup.
+- Administrator-only data management.
+- GTFS 2026 route and stop import (up to 60 selected bus route directions).
+- Journey planning using the imported stop sequences.
+- Route directory, distance-based fare estimates and network analytics.
+- Addis Ababa map view using OpenStreetMap tiles.
+- Simulated fleet movement and passenger occupancy.
+- Journey assistant with an optional Groq AI connection and built-in offline fallback.
+- SQLite storage for local accounts and application data.
 
-- Fare information page with distance-based estimated ETB fares (not official operator tariffs).
-- Offline journey assistant for common questions about the sample data.
-- Local username/password accounts, first-run administrator setup, passenger registration and administrator-only data management.
-- SQLite database that saves route and stop changes between launches.
+## Requirements
 
-## Run the desktop app on Windows
-1. Download or clone the repository.
-2. Keep all project files in the same folder, including `map_view.py` and `requirements.txt`.
-3. Open Command Prompt in that folder.
-4. Install the map widget dependency:
+- Windows 10 or 11.
+- Python 3.10 or newer with Tcl/Tk included.
+- Internet connection for map tiles and optional Groq AI. Core route browsing and offline assistant features work locally after setup.
 
-```bash
-py -m pip install -r requirements.txt
-```
+## Install and run (Windows)
 
-5. Start the desktop app:
-
-```bash
-py main.py
-```
-
-On first launch, create the administrator account. The app stores local account data and transport data in `ethiomove.db`. The Addis Ababa street map needs an internet connection to load OpenStreetMap tiles.
-
-## Project files
-- `main.py` — Tkinter interface, pages, journey planner, assistant and admin tools.
-- `database.py` — SQLite database and data operations.
-- `Data/gtfs/` — source GTFS route, stop, trip, stop-time and shape files. `gtfs_importer.py` — imports 60 selected real bus route directions and estimates fares.
-- `gps_simulator.py` — simulated vehicle movement.
-- `map_view.py` — Tkinter OpenStreetMap view centred on Addis Ababa.
-- `requirements.txt` — third-party map widget dependency.
-
-## Web app and Render
-The Flask web app is on the `web-version` branch. Follow `README-WEB.md` for local use and `README-RENDER.md` for Render deployment. The web branch uses a persistent disk for SQLite on Render; configure the administrator environment variables and session secret before deployment.
-
-## Important limitations
-This is a school-project prototype, not a live transport service. GTFS route names, stop sequences and geometry are imported reference data. Estimated travel times are derived from distance, not official schedules. Fares are estimated from route geometry using distance bands and are not official operator tariffs. Vehicle IDs are simulated and do not identify physical buses. Vehicle positions and passenger levels are simulated. The Live Map defaults to satellite imagery and can switch to OpenStreetMap street tiles. Its currently rendered route and stop overlays are illustrative, not a complete GTFS geometry visualization. The assistant works offline with built-in responses. Optional Gemini AI mode can be enabled by setting `GEMINI_API_KEY` before starting the app. `ETHIOMOVE_GEMINI_MODEL` can optionally select another Gemini model. Keep the key private and never commit it to GitHub. The AI assistant can only be used when an appropriate API key and internet connection are available. The app does not connect to real GPS devices, buses, transport operators, passenger-counting sensors, live traffic, or a real-time public transport feed.
-
-A real deployment would require verified route and fare data, operator permission, authorized GPS/location feeds or hardware, reliable communications, privacy safeguards, and further testing.
-
-## Suggested demonstration
-1. Open Dashboard and show the overview.
-2. Open Transport Map and observe the moving demo vehicle markers.
-3. Use Journey Planner to search between Bole and Piassa.
-4. Browse Routes and Fares.
-5. Ask the Assistant about available routes.
-6. Open Admin, add a sample stop, create a route using that stop, and restart the app to demonstrate SQLite persistence.
-
-## Optional AI assistant setup (Windows Command Prompt)
-Create a Gemini API key in Google AI Studio. Set it only in your local terminal session, then launch the app:
+Open **Command Prompt** in the project folder and run:
 
 ```bat
-set GEMINI_API_KEY=your_private_key
+py -m pip install --upgrade pip
+py -m pip install -r requirements.txt
 py main.py
 ```
 
-Do not paste your key into source code, screenshots, README files or GitHub. If no key is configured or the API is temporarily unavailable, the built-in offline assistant remains available.
+On the first launch, create the administrator account. After that, sign in with the account you created. The app creates `ethiomove.db` locally; it is not included in the repository.
 
-## Upgrade notes
-- Journey search treats each route as travelling in the listed stop order. Reverse-direction service is not assumed.
-- Transfer, wait, travel-time and fare calculations are estimates derived from sample route values.
-- Passenger occupancy changes are random-like local simulation values and are not measured.
-- Analytics summarize this prototype's local data; they are not operational transport statistics.
-- Fleet administration stores vehicle records in SQLite. The moving map markers remain a separate demonstration simulator.
+If the `py` command is unavailable, install Python from the official Python website and enable the option to add Python to PATH. Ensure the installation includes Tcl/Tk.
 
-## GTFS 2026 route import
-Sign in using the administrator account created on first launch. Open **Manage data** and choose **Import GTFS 2026**. The app downloads the combined bus GTFS text files (routes, stops, trips, stop times and shapes) from the public Dandii repository and imports usable bus route records into SQLite. It creates two clearly simulated vehicle IDs per imported route (for example, `AB097-SIM-01` and `AB097-SIM-02`). This operation replaces existing local route, stop and vehicle records, so confirm the prompt only when you intend to replace them.
+## Optional Groq AI assistant
 
-Attribution: AddisMap + Digital Transport for Africa (DT4A), GTFS 2026, accessed through Dandii. See [Dandii GTFS 2026](https://github.com/rabira-hierpa/dandii/tree/main/data/gtfs-2026). The upstream GTFS feed may have terms separate from Dandii's software license; review those terms before redistributing the data.
+The assistant works offline by default. To enable Groq AI, create an API key in your own Groq account and set it in the terminal before starting EthioMove. **Never paste the key into source code, screenshots, chat, README files or GitHub.**
+
+**Command Prompt (CMD):**
+
+```bat
+set GROQ_API_KEY=your_private_key
+set ETHIOMOVE_GROQ_MODEL=openai/gpt-oss-120b
+py main.py
+```
+
+**PowerShell:**
+
+```powershell
+$env:GROQ_API_KEY = "your_private_key"
+$env:ETHIOMOVE_GROQ_MODEL = "openai/gpt-oss-120b"
+py main.py
+```
+
+These commands set the variables only for the current terminal session. If no key is set, the Groq package is missing, the network is unavailable, or the service returns an error, EthioMove falls back to its built-in offline assistant. The model can be changed with `ETHIOMOVE_GROQ_MODEL` if the selected model is unavailable in your Groq account.
+
+The AI assistant receives local route and stop information to answer transport questions. Do not use it as a live arrival or vehicle-tracking service.
+
+## Project files
+
+| File or folder | Purpose |
+|---|---|
+| `main.py` | Desktop interface, login-to-dashboard startup, pages and assistant chat UI |
+| `my_ai_app.py` | Groq assistant and offline fallback |
+| `mobility.py` | Journey search, simulated passenger capacity and analytics |
+| `auth.py` | Local account registration, password verification and administrator setup |
+| `database.py` | SQLite storage and transport data operations |
+| `gtfs_importer.py` | Imports GTFS routes, stops, trips, stop times and route geometry |
+| `gps_simulator.py` | Simulated vehicle movement |
+| `map_view.py` | Addis Ababa map widget |
+| `Data/gtfs/` | GTFS source files used by the importer |
+| `requirements.txt` | Third-party Python packages |
+
+## Data sources and limitations
+
+The route feed is attributed to **AddisMap + Digital Transport for Africa (DT4A), GTFS 2026, accessed through Dandii**. See the [Dandii GTFS 2026 source](https://github.com/rabira-hierpa/dandii/tree/main/data/gtfs-2026). Review the upstream data terms before redistributing the feed.
+
+This is a student prototype, not a live transport service:
+
+- The project imports up to 60 selected GTFS bus route directions.
+- Route times are estimates derived from the feed or route distance; they are not a live timetable.
+- ETB fares are distance-based estimates, not official operator prices.
+- Vehicle identifiers, positions and passenger occupancy are simulated.
+- The map requires an internet connection to load OpenStreetMap tiles. Map overlays are illustrative and may not show complete route geometry.
+- The app does not connect to real buses, GPS hardware, operators, passenger-counting sensors or live traffic feeds.
+
+A production service would require verified route and fare information, operator authorization, real-time data agreements, privacy safeguards and extensive testing.
+
+## Suggested demonstration
+
+1. Launch EthioMove and create the first administrator account.
+2. Sign in and show the Overview dashboard.
+3. Open Live map and explain that vehicle markers are simulated.
+4. Use Plan a trip to search between two imported stops.
+5. Browse Routes and Fares and explain that fare values are estimates.
+6. Ask the Journey assistant about a route or stop. Demonstrate offline mode first; optionally enable Groq AI using a private local environment variable.
+7. If presenting administrator features, open Manage data and demonstrate the local database tools.
+
+## Troubleshooting
+
+- **`No module named customtkinter` or `tkintermapview`:** run `py -m pip install -r requirements.txt`.
+- **`No module named groq`:** reinstall requirements. The offline assistant remains available without Groq.
+- **The map is blank:** check internet access; the map uses online OpenStreetMap tiles.
+- **AI does not connect:** verify that `GROQ_API_KEY` is set in the same terminal used to run `py main.py`, check the model ID and internet connection, and try again. Do not share the key when asking for help.
+- **Startup or page error:** inspect `startup_error.txt` in the project folder and share the diagnostic text only after removing personal information.
+
+## Local files and privacy
+
+The SQLite database (`ethiomove.db`), Python cache files, local environment files and diagnostic logs are generated on the computer and should not be committed to GitHub. Keep API keys private.

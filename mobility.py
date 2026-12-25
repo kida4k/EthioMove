@@ -1,10 +1,6 @@
-"""EthioMove planning, simulated capacity, analytics and optional Gemini AI helpers."""
+"""EthioMove planning, simulated capacity and analytics."""
 from collections import defaultdict
 import heapq
-import json
-import os
-import urllib.request
-import urllib.parse
 from itertools import count
 
 class JourneyEngine:
@@ -93,62 +89,3 @@ class Analytics:
                 "capacity_levels": levels,
                 "routes": sorted(routes, key=lambda r: r["minutes"]),
                 "busy_routes": sorted(routes, key=lambda r: (r["capacity"] != "Busy", -r["minutes"]))}
-
-class Assistant:
-    """Optional Google Gemini API assistant with a safe offline fallback."""
-    def __init__(self, db):
-        self.db = db
-
-    def answer_offline(self, question):
-        q = question.casefold()
-        routes = self.db.get_routes()
-        if any(k in q for k in ("fare", "price", "cost")):
-            return "Illustrative fares (ETB):\\n" + "\\n".join(
-                f'{r["name"]}: {r["fare"]:.2f}' for r in routes)
-        if any(k in q for k in ("busy", "crowd", "capacity", "seat")):
-            return "Passenger levels shown in Fleet are simulated examples, not live passenger counts. Busy means the demo occupancy estimate is 75% or higher."
-        if "stop" in q:
-            return "Current database stops: " + ", ".join(self.db.get_stops())
-        return "I can explain routes, transfers, fares, stops and simulated passenger levels. Ask me about a journey or a route."
-
-    def answer_api(self, question):
-        key = os.environ.get("GEMINI_API_KEY")
-        if not key:
-            return None
-        model = os.environ.get("ETHIOMOVE_GEMINI_MODEL", "gemini-2.5-flash")
-        endpoint = (
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-            + urllib.parse.quote(model, safe="")
-            + ":generateContent?key=" + urllib.parse.quote(key, safe="")
-        )
-        context = {
-            "routes": self.db.get_routes(),
-            "stops": self.db.get_stops(),
-        }
-        prompt = (
-            "You are EthioMove, an assistant for a student public-transport prototype. "
-            "Answer clearly and use only the local data supplied below. "
-            "Never claim that vehicle locations, traffic, fares, passenger levels or arrival times are live. "
-            "If information is missing, say so rather than inventing it. "
-            "Clearly identify simulated vehicle information.\\n\\n"
-            "LOCAL ETHIOMOVE DATA:\\n" + json.dumps(context, ensure_ascii=False) +
-            "\\n\\nUSER QUESTION:\\n" + question
-        )
-        payload = {
-            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.3, "maxOutputTokens": 700},
-        }
-        req = urllib.request.Request(
-            endpoint,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=20) as response:
-                result = json.loads(response.read().decode("utf-8"))
-            parts = result.get("candidates", [{}])[0].get("content", {}).get("parts", [])
-            answer = "\\n".join(p.get("text", "") for p in parts if p.get("text"))
-            return answer.strip() or None
-        except Exception:
-            return None

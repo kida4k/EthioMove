@@ -7,7 +7,8 @@ from tkinter import ttk, messagebox, simpledialog
 from database import TransportDB
 from gps_simulator import VehicleSimulator
 from map_view import AddisMapView
-from mobility import JourneyEngine, CapacityDemo, Analytics, Assistant
+from mobility import JourneyEngine, CapacityDemo, Analytics
+from my_ai_app import Assistant
 from auth import authenticate, create_first_admin, count_users
 from gtfs_importer import import_bus_feed
 
@@ -238,7 +239,7 @@ class EthioMoveApp:
         for r in self.db.get_routes():
             c=self.panel(self.area);c.pack(fill="x",pady=5);tk.Label(c,text=r["name"],bg="white",fg=P["ink"],font=(FONT,10,"bold")).pack(side="left",padx=15,pady=14);tk.Label(c,text=f'{r["fare"]:.2f} ETB · ESTIMATE',bg="white",fg=P["teal"],font=(FONT,10,"bold")).pack(side="right",padx=15)
     def assistant_page(self):
-        self.heading("Journey assistant","Optional AI mode uses your API key; without one, the assistant answers offline.")
+        self.heading("Journey assistant","Groq AI is optional. Set GROQ_API_KEY to enable it; the offline assistant works without a key.")
         p=self.panel(self.area,"Chat with EthioMove");p.pack(fill="both",expand=True)
         self.chat=tk.Text(p,wrap="word",state="disabled",font=(FONT,10),bg="#FAFCFE",bd=0,padx=15,pady=12);self.chat.pack(fill="both",expand=True,padx=10,pady=10)
         row=tk.Frame(p,bg="white");row.pack(fill="x",padx=12,pady=(0,12));self.entry=tk.Entry(row,font=(FONT,10));self.entry.pack(side="left",fill="x",expand=True,ipady=9,padx=(0,8));self.entry.bind("<Return>",lambda e:self.reply());ttk.Button(row,text="Send",command=self.reply).pack(side="right")
@@ -249,8 +250,14 @@ class EthioMoveApp:
         q=self.entry.get().strip()
         if not q:return
         self.entry.delete(0,'end'); self.add_chat('YOU',q)
-        answer=self.assistant.answer_api(q) or self.assistant.answer_offline(q)
-        self.add_chat('ETHIOMOVE',answer+'\n\nReminder: bus locations and occupancy are simulated, not live.')
+        answer = self.assistant.answer_api(q)
+        if answer:
+            mode_note = ""
+        else:
+            answer = self.assistant.answer_offline(q)
+            reason = getattr(self.assistant, "last_error", None)
+            mode_note = ("\n\nAI mode unavailable: " + reason + " Showing the built-in offline answer.") if reason else "\n\nUsing the built-in offline assistant."
+        self.add_chat("ETHIOMOVE", answer + mode_note + "\n\nReminder: bus locations and occupancy are simulated, not live.")
     def analytics_page(self):
         self.heading("Network analytics", "Network statistics calculated from the imported GTFS bus data.")
         data = self.analytics.snapshot(self.sim.vehicles)
