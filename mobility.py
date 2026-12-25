@@ -10,6 +10,8 @@ class JourneyEngine:
 
     def __init__(self, db):
         self.db = db
+        self._route_signature = None
+        self._routes_by_stop = {}
 
     def search(self, origin, destination, max_transfers=2):
         if not origin or not destination or origin == destination:
@@ -21,11 +23,16 @@ class JourneyEngine:
             routes = self.db.get_routes(include_shapes=False)
         except TypeError:
             routes = self.db.get_routes()
-        routes_by_stop = defaultdict(list)
-        for route in routes:
-            stops = route.get("stops") or []
-            for index, stop in enumerate(stops[:-1]):
-                routes_by_stop[stop].append((route, index))
+        signature = tuple((route.get("id"), route.get("name"), tuple(route.get("stops") or []), route.get("minutes"), route.get("wait"), route.get("fare"), route.get("distance_km")) for route in routes)
+        if signature != self._route_signature:
+            routes_by_stop = defaultdict(list)
+            for route in routes:
+                stops = route.get("stops") or []
+                for index, stop in enumerate(stops[:-1]):
+                    routes_by_stop[stop].append((route, index))
+            self._routes_by_stop = routes_by_stop
+            self._route_signature = signature
+        routes_by_stop = self._routes_by_stop
 
         serial = count()
         # Priority is elapsed time including waiting; fare and transfers break ties.
