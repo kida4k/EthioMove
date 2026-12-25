@@ -62,7 +62,7 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
         nav_inner.bind("<Configure>",lambda e:nav_canvas.configure(scrollregion=nav_canvas.bbox("all")))
         nav_canvas.bind("<Configure>",lambda e:nav_canvas.itemconfigure(nav_window,width=e.width))
         self.nav={}
-        icons=["⌂","⌖","⇄","⇆","●","▤","▣","◇","☆","✦","▥","▤","!","⚙","✉","✓","⚙","✧","✎","⇩","⌕","▤"]
+        icons=["⌂","⌖","⇄","⇆","●","▤","▣","◇","☆","✦","▥","▤","!","⚙","✉","✓","⚙","✧","✎","⇩","⌕","▤","◷"]
         visible_pages=[p for p in self.PAGES if p!="Saved journeys"] if self.user.get("role")=="admin" else self.PASSENGER_PAGES
         for name in visible_pages:
             nav_label={"Assistant":"AI assistant","Service alerts":"Alerts"}.get(name,name)
