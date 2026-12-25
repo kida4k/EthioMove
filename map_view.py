@@ -22,6 +22,7 @@ class AddisMapView(tk.Frame):
         self.vehicle_paths = {}
         self.route_paths = {}
         self.route_lengths = {}
+        self.route_metrics_by_path = {}
         self.route_by_name = {}
         self.route_by_code = {}
         self.routes = self.database.get_routes(include_shapes=False)
@@ -151,6 +152,7 @@ class AddisMapView(tk.Frame):
                 lengths.append(length)
                 total += length
             self.route_lengths[route['name']] = (lengths, total)
+            self.route_metrics_by_path[id(points)] = (lengths, total)
             self.map_widget.set_path(points, color=self.PALETTE[index % len(self.PALETTE)], width=3)
             for vehicle in self.simulator.vehicles:
                 if vehicle.get('route') == route['name']:
@@ -181,8 +183,7 @@ class AddisMapView(tk.Frame):
         if len(path) == 1:
             return path[0]
         fraction = max(0.0, min(0.9999, float(fraction)))
-        lengths, total = self.route_lengths.get(path_key := next(
-            (name for name, value in self.route_paths.items() if value is path), ""), ([], 0))
+        lengths, total = self.route_metrics_by_path.get(id(path), ([], 0))
         if not lengths:
             lengths = [((b[0]-a[0])**2 + (b[1]-a[1])**2)**0.5 for a, b in zip(path, path[1:])]
             total = sum(lengths)
