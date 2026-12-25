@@ -199,10 +199,11 @@ class FeaturePages:
         self.heading("Fleet intelligence","Route progress, next stop and simulated occupancy for each demo vehicle.")
         toolbar=tk.Frame(self.area,bg="#F3F6FA");toolbar.pack(fill="x",pady=(0,8))
         ttk.Button(toolbar,text="Refresh fleet",command=lambda:self.show_page("Fleet")).pack(side="left")
+        visible_vehicles=[v for v in self.sim.vehicles if v.get("status","Active") != "Inactive"]
         tk.Label(toolbar,text=str(len(visible_vehicles))+" active / "+str(len(self.sim.vehicles))+" total · simulated fleet",bg="#F3F6FA",fg="#738397",font=("Segoe UI",9)).pack(side="left",padx=10)
         routes={r["name"]:r for r in self.db.get_routes()}
-        visible_vehicles=[v for v in self.sim.vehicles if v.get("status","Active") != "Inactive"]
-        for vehicle in self.sim.vehicles:
+        fleet_rows=self.sim.vehicles if self.user.get("role")=="admin" else visible_vehicles
+        for vehicle in fleet_rows:
             route=routes.get(vehicle.get("route"))
             card=self.panel(self.area,vehicle.get("name","Vehicle")); card.pack(fill="x",pady=5)
             status=vehicle.get("status","Active")
