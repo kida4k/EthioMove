@@ -42,7 +42,9 @@ class TransportDB:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL UNIQUE,
                 route_name TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'Simulated'
+                status TEXT NOT NULL DEFAULT 'Simulated',
+                vehicle_type TEXT NOT NULL DEFAULT 'Bus',
+                is_active INTEGER NOT NULL DEFAULT 1
             )""")
             stop_cols = {row[1] for row in con.execute("PRAGMA table_info(stops)")}
             for col, typ in (("latitude", "REAL"), ("longitude", "REAL"), ("gtfs_stop_id", "TEXT")):
@@ -50,6 +52,11 @@ class TransportDB:
             route_cols = {row[1] for row in con.execute("PRAGMA table_info(routes)")}
             for col, typ in (("route_code", "TEXT"), ("distance_km", "REAL NOT NULL DEFAULT 0"), ("source", "TEXT"), ("shape_json", "TEXT")):
                 if col not in route_cols: con.execute("ALTER TABLE routes ADD COLUMN " + col + " " + typ)
+            vehicle_cols = {row[1] for row in con.execute("PRAGMA table_info(vehicles)")}
+            if "vehicle_type" not in vehicle_cols:
+                con.execute("ALTER TABLE vehicles ADD COLUMN vehicle_type TEXT NOT NULL DEFAULT 'Bus'")
+            if "is_active" not in vehicle_cols:
+                con.execute("ALTER TABLE vehicles ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1")
             # Upgrade older generated labels to the official GTFS route code + vehicle suffix.
             con.execute("""UPDATE vehicles
                 SET name = route_name || '-' || substr(name, -2)
@@ -114,20 +121,26 @@ class TransportDB:
 
     def get_vehicles(self):
         with self.connect() as con:
-            return [{"name":r[0], "route":r[1], "status":r[2]}
-                    for r in con.execute("SELECT name,route_name,status FROM vehicles ORDER BY name")]
+            return [{"name":r[0], "route":r[1], "status":r[2], "type":r[3], "active":bool(r[4])}
+                    for r in con.execute("SELECT name,route_name,status,vehicle_type,is_active FROM vehicles ORDER BY vehicle_type,name")]
 
-    def save_vehicle(self, old_name, name, route_name, status="Simulated"):
+    def save_vehicle(self, old_name, name, route_name, status="Simulated", vehicle_type="Bus"):
         name=name.strip()
         if not name or not route_name:
             raise ValueError("Vehicle name and route are required.")
+        if vehicle_type not in ("Bus", "Taxi"):
+            raise ValueError("Vehicle type must be Bus or Taxi.")
         with self.connect() as con:
             if old_name:
-                con.execute("UPDATE vehicles SET name=?,route_name=?,status=? WHERE name=?",
-                            (name,route_name,status,old_name))
+                con.execute("UPDATE vehicles SET name=?,route_name=?,status=?,vehicle_type=? WHERE name=?",
+                            (name,route_name,status,vehicle_type,old_name))
             else:
-                con.execute("INSERT INTO vehicles(name,route_name,status) VALUES(?,?,?)",
-                            (name,route_name,status))
+                con.execute("INSERT INTO vehicles(name,route_name,status,vehicle_type,is_active) VALUES(?,?,?,?,1)",
+                            (name,route_name,status,vehicle_type))
+
+    def set_vehicle_active(self, name, active):
+        with self.connect() as con:
+            con.execute("UPDATE vehicles SET is_active=? WHERE name=?", (1 if active else 0, name))
 
     def delete_vehicle(self, name):
         with self.connect() as con:
@@ -162,7 +175,16 @@ class TransportDB:
                 )
                 for suffix in ("01", "02"):
                     con.execute(
-                        "INSERT INTO vehicles(name,route_name,status) VALUES(?,?,?)",
+                        "INSERT INTO vehicles(name,route_name,status,vehicle_type,is_active) VALUES(?,?,?,?,1)",
                         (r["code"] + "-" + str(r.get("direction_id", "0")) + "-" + suffix,
-                         r["name"], "Simulated")
+                         r["name"], "Simulated", "Bus")
                     )
+            # Add ten taxis evenly across the same route list.
+            route_count = len(records)
+            for taxi_index in range(10 if route_count else 0):
+                route_index = round(taxi_index * (route_count - 1) / 9) if route_count > 1 else 0
+                route = records[route_index]
+                con.execute(
+                    "INSERT INTO vehicles(name,route_name,status,vehicle_type,is_active) VALUES(?,?,?,?,1)",
+                    ("TAXI-{:02d}".format(taxi_index + 1), route["name"], "Simulated", "Taxi")
+                )
