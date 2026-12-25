@@ -18,7 +18,8 @@ P={"bg":"#F3F6FA","white":"#FFFFFF","nav":"#14263D","nav2":"#213D5B","ink":"#192
 FONT="Segoe UI"
 
 class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
-    PAGES=["Overview","Live map","Plan a trip","Compare journeys","Stops","Routes","Fleet","Fares","Saved journeys","Assistant","Analytics","Advanced analytics","Service alerts","Settings","Feedback","Data quality","Manage data","AI assistant 2.0","Route editor","Reports","Network gap analysis","Admin history"]
+    PAGES=["Overview","Live map","Plan a trip","Compare journeys","Stops","Routes","Fleet","Fares","Saved journeys","Assistant","Arrivals","Service alerts","Settings","Feedback","Analytics","Advanced analytics","Data quality","Manage data","AI assistant 2.0","Route editor","Reports","Network gap analysis","Admin history"]
+    PASSENGER_PAGES=["Overview","Live map","Compare journeys","Stops","Routes","Fleet","Fares","Assistant","Settings","Feedback","Plan a trip","Saved journeys","Arrivals","Service alerts"]
     def __init__(self,root,user=None):
         self.user=user or {'role':'user','full_name':'Passenger'}
         self.active=True
@@ -50,7 +51,7 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
         logo.create_oval(10,21,16,27,fill="white",outline="");logo.create_oval(31,27,37,33,fill="white",outline="")
         ctk.CTkLabel(brand,text="EthioMove\nURBAN MOBILITY",justify="left",text_color="white",
             font=ctk.CTkFont(family=FONT,size=15,weight="bold")).pack(side="left",padx=10)
-        ctk.CTkLabel(side,text="WORKSPACE",text_color="#8FA5BC",
+        ctk.CTkLabel(side,text=("ADMINISTRATOR WORKSPACE" if self.user.get("role")=="admin" else "PASSENGER WORKSPACE"),text_color="#8FA5BC",
             font=ctk.CTkFont(family=FONT,size=10,weight="bold")).pack(anchor="w",padx=22,pady=(0,8))
         nav_wrap=tk.Frame(side,bg=P["nav"]);nav_wrap.pack(fill="both",expand=True,padx=(5,3),pady=(0,8))
         nav_canvas=tk.Canvas(nav_wrap,bg=P["nav"],highlightthickness=0,width=225)
@@ -62,9 +63,10 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
         nav_canvas.bind("<Configure>",lambda e:nav_canvas.itemconfigure(nav_window,width=e.width))
         self.nav={}
         icons=["⌂","⌖","⇄","⇆","●","▤","▣","◇","☆","✦","▥","▤","!","⚙","✉","✓","⚙","✧","✎","⇩","⌕","▤"]
-        visible_pages=self.PAGES if self.user.get("role")=="admin" else [p for p in self.PAGES if p not in ("Manage data","Route editor","Admin history")]
+        visible_pages=[p for p in self.PAGES if p!="Saved journeys"] if self.user.get("role")=="admin" else self.PASSENGER_PAGES
         for name in visible_pages:
-            b=ctk.CTkButton(nav_inner,text=f"{icons[self.PAGES.index(name)]}   {self.tr(name)}",anchor="w",height=42,
+            nav_label={"Assistant":"AI assistant","Service alerts":"Alerts"}.get(name,name)
+            b=ctk.CTkButton(nav_inner,text=f"{icons[self.PAGES.index(name)]}   {self.tr(nav_label)}",anchor="w",height=42,
                 corner_radius=9,fg_color="transparent",hover_color=P["nav2"],text_color="#D6E1EC",
                 font=ctk.CTkFont(family=FONT,size=12),command=lambda n=name:self.show_page(n))
             b.pack(fill="x",padx=7,pady=2);self.nav[name]=b
@@ -201,18 +203,24 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
                "Compare journeys":self.compare_page,"Stops":self.stops_page,
                "Routes":self.routes_page,"Fleet":self.enhanced_fleet_page,"Fares":self.fares_page,
                "Saved journeys":self.saved_journeys_page,"Assistant":self.assistant_page,
+               "Arrivals":self.arrivals_page,
                "Analytics":self.analytics_page,"Advanced analytics":self.advanced_analytics_page,
                "Service alerts":self.alerts_page,"Settings":self.settings_page,
                "Feedback":self.feedback_page,"Data quality":self.data_quality_page,
                "Manage data":self.admin_page,"AI assistant 2.0":self.ai_v2_page,
                "Route editor":self.route_editor_page,"Reports":self.reports_page,
                "Network gap analysis":self.gap_analysis_page,"Admin history":self.admin_history_page}
+        allowed=self.PAGES if self.user.get("role")=="admin" else self.PASSENGER_PAGES
+        if name not in allowed:
+            messagebox.showerror("Access denied","This page is not available for your account role.",parent=self.root)
+            return
         if name not in pages:
             raise ValueError("Unknown EthioMove page: " + str(name))
         self.page=name
         for n,b in self.nav.items():
             icon_text=b.cget("text").split("   ")[0]
-            b.configure(text=f"{icon_text}   {self.tr(n)}",
+            nav_label={"Assistant":"AI assistant","Service alerts":"Alerts"}.get(n,n)
+            b.configure(text=f"{icon_text}   {self.tr(nav_label)}",
                         fg_color=P["nav2"] if n==name else "transparent",
                         text_color="white" if n==name else "#D6E1EC")
         self.clear()
@@ -257,27 +265,32 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
         for x,s in zip(xs,stops):
             cv.create_oval(x-8,y-8,x+8,y+8,fill="white",outline=P["blue"],width=3)
             cv.create_text(x,y+23,text=s,fill=P["ink"],font=(FONT,8,"bold"))
-        vehicles=self.sim.vehicles[::max(1,(len(self.sim.vehicles)+29)//30)]
+        active_vehicles=[v for v in self.sim.vehicles if v.get("status","Active")!="Inactive"]
+        vehicles=active_vehicles[::max(1,(len(active_vehicles)+29)//30)]
         for i,v in enumerate(vehicles):
             x=int(50+v["position"]*(w-100)); yy=y-52-(i%2)*27
             cv.create_oval(x-10,yy-10,x+10,yy+10,fill=P["teal"],outline="white",width=2)
             cv.create_text(x,yy-19,text=v["name"],fill=P["teal"],font=(FONT,8,"bold"))
     def dashboard(self):
-        self.heading("Welcome to EthioMove","Addis Ababa bus network · GTFS 2026 route data")
+        role_title="Administrator control center" if self.user.get("role")=="admin" else "Your Addis Ababa journey starts here"
+        self.heading(role_title,"EthioMove · Public transport information and journey tools")
         stats=tk.Frame(self.area,bg=P["bg"]); stats.pack(fill="x",pady=(0,15))
-        vals=[("BUS ROUTES",len(self.db.get_routes()),P["blue"]),("NETWORK STOPS",len(self.db.get_stops()),P["teal"]),("BUSES",len(self.sim.vehicles),"#8065C7"),("DATA MODE","OFFLINE",P["amber"])]
+        active_count=sum(1 for v in self.sim.vehicles if v.get("status","Active")!="Inactive")
+        vals=[("BUS ROUTES",len(self.db.get_routes()),P["blue"]),("NETWORK STOPS",len(self.db.get_stops()),P["teal"]),("ACTIVE BUSES",active_count,"#8065C7"),("ACCOUNT",self.user.get("role","user").upper(),P["amber"])]
         for i,(label,value,color) in enumerate(vals):
             c=tk.Frame(stats,bg="white",highlightthickness=1,highlightbackground=P["line"],padx=15,pady=13)
             tk.Label(c,text=label,bg="white",fg=P["muted"],font=(FONT,8,"bold")).pack(anchor="w")
             tk.Label(c,text=str(value),bg="white",fg=color,font=(FONT,21,"bold")).pack(anchor="w",pady=5)
             c.grid(row=0,column=i,sticky="nsew",padx=(0,10)); stats.grid_columnconfigure(i,weight=1)
         row=tk.Frame(self.area,bg=P["bg"]); row.pack(fill="both",expand=True)
-        box=self.panel(row,"Network activity","Simulated vehicle positions on a schematic route")
+        box=self.panel(row,"Network activity","Active bus positions · movement is simulated")
         box.pack(side="left",fill="both",expand=True,padx=(0,13))
         self.dashmap=tk.Canvas(box,bg="#FAFCFF",highlightthickness=0); self.dashmap.pack(fill="both",expand=True,padx=10,pady=10); self.draw_map(self.dashmap)
         right=tk.Frame(row,bg=P["bg"],width=240); right.pack(side="left",fill="y"); right.pack_propagate(False)
         quick=self.panel(right,"Quick actions"); quick.pack(fill="x",pady=(0,12))
-        for text,page in [("Plan a journey  →","Plan a trip"),("Browse routes  →","Routes"),("Open transport map  →","Live map")]:
+        quick_actions=[("Plan a journey  →","Plan a trip"),("Compare journeys  →","Compare journeys"),("Open transport map  →","Live map"),("Check arrivals  →","Arrivals")]
+        if self.user.get("role")=="admin": quick_actions += [("Manage buses  →","Fleet"),("Manage network data  →","Manage data"),("View reports  →","Reports")]
+        for text,page in quick_actions:
             tk.Button(quick,text=text,anchor="w",bg="white",fg=P["blue"],relief="flat",font=(FONT,9,"bold"),padx=15,pady=11,command=lambda p=page:self.show_page(p)).pack(fill="x")
         note=self.panel(right,"Prototype status"); note.pack(fill="x")
         tk.Label(note,text="SIMULATION ACTIVE",bg="#E5F6F2",fg=P["teal"],font=(FONT,8,"bold"),padx=9,pady=6).pack(anchor="w",padx=14,pady=12)
