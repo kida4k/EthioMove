@@ -430,9 +430,3 @@ class TransportDB:
                      float(r.get("fare", 0)), r["code"], r["distance_km"], r["source"],
                      json.dumps(r.get("shape", [])))
                 )
-                for suffix in ("01", "02"):
-                    con.execute(
-                        "INSERT INTO vehicles(name,route_name,status) VALUES(?,?,?)",
-                        (r["code"] + "-" + str(r.get("direction_id", "0")) + "-" + suffix,
-                         r["name"], "Active")
-                    )
