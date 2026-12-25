@@ -197,6 +197,9 @@ class FeaturePages:
 
     def enhanced_fleet_page(self):
         self.heading("Fleet intelligence","Route progress, next stop and simulated occupancy for each demo vehicle.")
+        toolbar=tk.Frame(self.area,bg="#F3F6FA");toolbar.pack(fill="x",pady=(0,8))
+        ttk.Button(toolbar,text="Refresh fleet",command=lambda:self.show_page("Fleet")).pack(side="left")
+        tk.Label(toolbar,text=str(len(self.sim.vehicles))+" simulated vehicles · local simulation",bg="#F3F6FA",fg="#738397",font=("Segoe UI",9)).pack(side="left",padx=10)
         routes={r["name"]:r for r in self.db.get_routes()}
         for vehicle in self.sim.vehicles:
             route=routes.get(vehicle.get("route"))
