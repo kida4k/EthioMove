@@ -7,6 +7,7 @@ class VehicleSimulator:
         starts = (0.12, 0.48, 0.82, 0.28)
         self.vehicles = [
             {"name": record["name"], "route": record.get("route", ""),
+             "status": record.get("status", "Active"),
              "position": starts[i % len(starts)], "speed": speeds[i % len(speeds)]}
             for i, record in enumerate(records)
         ]
