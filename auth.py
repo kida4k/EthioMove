@@ -51,7 +51,7 @@ def authenticate(root):
     result = {"user": None}
     win = ctk.CTkToplevel(root)
     win.title("EthioMove | Sign in")
-    win.geometry("470x570")
+    win.geometry("480x690")
     win.resizable(False, False)
     win.configure(fg_color="#F3F6FA")
     win.transient(root)
@@ -124,7 +124,7 @@ def authenticate(root):
         win.grab_release()
         win.destroy()
 
-    ctk.CTkButton(form, text="Sign in", height=43, corner_radius=10,
+    ctk.CTkButton(form, text="SIGN IN", height=46, corner_radius=10,
                   fg_color="#3478F6", hover_color="#2864D6",
                   font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
                   command=submit).pack(fill="x", padx=24, pady=(10, 22))
@@ -133,7 +133,7 @@ def authenticate(root):
     def register():
         dialog = ctk.CTkToplevel(win)
         dialog.title("Create passenger account")
-        dialog.geometry("430x560")
+        dialog.geometry("450x650")
         dialog.resizable(False, False)
         dialog.transient(win)
         dialog.grab_set()
@@ -176,10 +176,10 @@ def authenticate(root):
         ctk.CTkButton(dialog, text="Create account", command=save,
                       height=42).pack(fill="x", padx=24, pady=22)
 
-    ctk.CTkButton(win, text="Create a passenger account",
+    ctk.CTkButton(win, text="CREATE A PASSENGER ACCOUNT",
                   fg_color="transparent", text_color="#3478F6",
                   hover_color="#E7EFFB", command=register
-                  ).pack(pady=15)
+                  ).pack(fill="x",padx=48,pady=(8,18))
     win.update_idletasks()
     x = max(0, (win.winfo_screenwidth() - win.winfo_width()) // 2)
     y = max(0, (win.winfo_screenheight() - win.winfo_height()) // 2)
