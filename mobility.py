@@ -37,7 +37,7 @@ class JourneyEngine:
                 found.append({"minutes": minutes, "fare": fare, "wait": wait,
                               "legs": legs, "transfers": max(0, len(legs)-1),
                               "stops": visited})
-                if len(found) >= 12:
+                if len(found) >= 500:
                     break
                 continue
             if len(legs) > max_transfers:
