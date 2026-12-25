@@ -51,7 +51,7 @@ class AddisMapView(tk.Frame):
             raw = route.get("shape") or []
             points = [(float(p[0]), float(p[1])) for p in raw if len(p) >= 2]
             if len(points) >= 2:
-                self.route_paths[route.get("code") or route["name"]] = points
+                self.route_paths[route["name"]] = points
                 self.map_widget.set_path(points, color=palette[index % len(palette)], width=3)
             # GTFS stop coordinates are not stored in every version; route shapes remain the primary geometry.
         legend = tk.Frame(self, bg="#FFFFFF", padx=10, pady=8)
@@ -64,10 +64,16 @@ class AddisMapView(tk.Frame):
                      font=("Segoe UI", 8)).pack(anchor="w")
 
     def _path_for_vehicle(self, vehicle):
+        # Vehicle records store the full route name, including direction.
+        # Use that unique key first so opposite directions never share a path.
         key = vehicle.get("route", "")
-        return self.route_paths.get(key) or self.route_paths.get(
-            next((r["code"] for r in self.database.get_routes()
-                  if r["name"] == key), ""))
+        if key in self.route_paths:
+            return self.route_paths[key]
+        matches = [r for r in self.database.get_routes()
+                   if r.get("code") == key]
+        if len(matches) == 1:
+            return self.route_paths.get(matches[0]["name"])
+        return None
 
     def _position_for(self, path, fraction):
         if not path:
