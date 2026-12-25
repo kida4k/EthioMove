@@ -127,18 +127,28 @@ class FeaturePages:
         results.pack(fill="both", expand=True)
 
         def run():
+            import queue
             start, end = origin.get(), destination.get()
             for child in results.winfo_children():
                 child.destroy()
             tk.Label(results, text="Comparing journeys…", bg="#F5F7FB",
                      fg="#738397").pack(anchor="w", pady=12)
 
+            result_queue = queue.Queue(maxsize=1)
+
             def worker():
                 try:
-                    found = self.journeys.search(start, end)
-                    error = None
+                    result_queue.put((self.journeys.search(start, end), None))
                 except Exception as exc:
-                    found, error = [], str(exc)
+                    result_queue.put(([], str(exc)))
+
+            def poll_result():
+                try:
+                    found, error = result_queue.get_nowait()
+                except queue.Empty:
+                    if self.active and self.root.winfo_exists():
+                        self.root.after(80, poll_result)
+                    return
 
                 def display():
                     if not self.active or self.page != "Compare journeys" or not results.winfo_exists():
@@ -188,13 +198,11 @@ class FeaturePages:
                             " → ".join(leg["route"] for leg in item["legs"])))
                     ttk.Button(results, text="Save this origin and destination",
                         command=lambda: self._save_trip(start, end)).pack(anchor="w", pady=8)
-                try:
-                    self.root.after(0, display)
-                except tk.TclError:
-                    pass
+                display()
 
             import threading
             threading.Thread(target=worker, daemon=True).start()
+            self.root.after(80, poll_result)
 
         ttk.Button(form, text="Compare options", command=run).grid(row=1, column=2, padx=4)
         run()
