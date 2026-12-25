@@ -21,6 +21,7 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
     PAGES=["Overview","Live map","Plan a trip","Compare journeys","Stops","Routes","Fleet","Fares","Saved journeys","Assistant","Analytics","Advanced analytics","Service alerts","Settings","Feedback","Data quality","Manage data","AI assistant 2.0","Route editor","Reports","Network gap analysis","Admin history"]
     def __init__(self,root,user=None):
         self.user=user or {'role':'user','full_name':'Passenger'}
+        self.active=True
         self.root=root; root.title("EthioMove | Urban Mobility"); root.geometry("1380x860"); root.minsize(1100,720); root.configure(fg_color=P["bg"])
         self.db=TransportDB()
         # Import the local GTFS network automatically on first launch after the files are added.
@@ -40,75 +41,69 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
         self.style.configure("TButton",font=(FONT,9,"bold"),padding=8)
         self._shell(); self.show_page("Overview"); self._tick()
     def _shell(self):
-        side=ctk.CTkFrame(self.root,fg_color=P["nav"],corner_radius=0,width=238)
+        side=ctk.CTkFrame(self.root,fg_color=P["nav"],corner_radius=0,width=250)
         side.pack(side="left",fill="y"); side.pack_propagate(False)
-        brand=ctk.CTkFrame(side,fg_color="transparent")
-        brand.pack(fill="x",padx=20,pady=(28,34))
-        logo=tk.Canvas(brand,width=46,height=46,bg=P["nav"],highlightthickness=0)
-        logo.pack(side="left")
+        brand=ctk.CTkFrame(side,fg_color="transparent");brand.pack(fill="x",padx=18,pady=(20,20))
+        logo=tk.Canvas(brand,width=46,height=46,bg=P["nav"],highlightthickness=0);logo.pack(side="left")
         logo.create_oval(4,3,42,41,fill=P["blue"],outline="")
         logo.create_line(13,24,21,24,27,16,34,30,fill="white",width=3,smooth=True)
-        logo.create_oval(10,21,16,27,fill="white",outline="")
-        logo.create_oval(31,27,37,33,fill="white",outline="")
-        ctk.CTkLabel(brand,text="EthioMove\nURBAN MOBILITY",justify="left",
-                     text_color="white",font=ctk.CTkFont(family=FONT,size=15,weight="bold")
-                     ).pack(side="left",padx=12)
+        logo.create_oval(10,21,16,27,fill="white",outline="");logo.create_oval(31,27,37,33,fill="white",outline="")
+        ctk.CTkLabel(brand,text="EthioMove\nURBAN MOBILITY",justify="left",text_color="white",
+            font=ctk.CTkFont(family=FONT,size=15,weight="bold")).pack(side="left",padx=10)
         ctk.CTkLabel(side,text="WORKSPACE",text_color="#8FA5BC",
-                     font=ctk.CTkFont(family=FONT,size=10,weight="bold")
-                     ).pack(anchor="w",padx=22,pady=(0,10))
+            font=ctk.CTkFont(family=FONT,size=10,weight="bold")).pack(anchor="w",padx=22,pady=(0,8))
+        nav_wrap=tk.Frame(side,bg=P["nav"]);nav_wrap.pack(fill="both",expand=True,padx=(5,3),pady=(0,8))
+        nav_canvas=tk.Canvas(nav_wrap,bg=P["nav"],highlightthickness=0,width=225)
+        nav_scroll=ttk.Scrollbar(nav_wrap,orient="vertical",command=nav_canvas.yview)
+        nav_canvas.configure(yscrollcommand=nav_scroll.set)
+        nav_scroll.pack(side="right",fill="y");nav_canvas.pack(side="left",fill="both",expand=True)
+        nav_inner=tk.Frame(nav_canvas,bg=P["nav"]);nav_window=nav_canvas.create_window((0,0),window=nav_inner,anchor="nw")
+        nav_inner.bind("<Configure>",lambda e:nav_canvas.configure(scrollregion=nav_canvas.bbox("all")))
+        nav_canvas.bind("<Configure>",lambda e:nav_canvas.itemconfigure(nav_window,width=e.width))
         self.nav={}
         icons=["⌂","⌖","⇄","⇆","●","▤","▣","◇","☆","✦","▥","▤","!","⚙","✉","✓","⚙","✧","✎","⇩","⌕","▤"]
         visible_pages=self.PAGES if self.user.get("role")=="admin" else [p for p in self.PAGES if p not in ("Manage data","Route editor","Admin history")]
         for name in visible_pages:
-            ico=icons[self.PAGES.index(name)]
-            b=ctk.CTkButton(side,text=f"{ico}   {self.tr(name)}",anchor="w",height=44,corner_radius=10,
-                fg_color="transparent",hover_color=P["nav2"],text_color="#D6E1EC",
-                font=ctk.CTkFont(family=FONT,size=13),
-                command=lambda n=name:self.show_page(n))
-            b.pack(fill="x",padx=12,pady=3); self.nav[name]=b
-        foot=ctk.CTkFrame(side,fg_color=P["nav2"],corner_radius=14)
-        foot.pack(side="bottom",fill="x",padx=14,pady=18)
+            b=ctk.CTkButton(nav_inner,text=f"{icons[self.PAGES.index(name)]}   {self.tr(name)}",anchor="w",height=42,
+                corner_radius=9,fg_color="transparent",hover_color=P["nav2"],text_color="#D6E1EC",
+                font=ctk.CTkFont(family=FONT,size=12),command=lambda n=name:self.show_page(n))
+            b.pack(fill="x",padx=7,pady=2);self.nav[name]=b
+        def nav_wheel(event):
+            if getattr(event,"delta",0):nav_canvas.yview_scroll(int(-event.delta/120),"units")
+            elif getattr(event,"num",None)==4:nav_canvas.yview_scroll(-3,"units")
+            elif getattr(event,"num",None)==5:nav_canvas.yview_scroll(3,"units")
+        def nav_enter(event):
+            nav_canvas.bind_all("<MouseWheel>",nav_wheel);nav_canvas.bind_all("<Button-4>",nav_wheel);nav_canvas.bind_all("<Button-5>",nav_wheel)
+        def nav_leave(event):
+            nav_canvas.unbind_all("<MouseWheel>");nav_canvas.unbind_all("<Button-4>");nav_canvas.unbind_all("<Button-5>")
+        nav_canvas.bind("<Enter>",nav_enter);nav_canvas.bind("<Leave>",nav_leave)
+        foot=ctk.CTkFrame(side,fg_color=P["nav2"],corner_radius=14);foot.pack(side="bottom",fill="x",padx=12,pady=12)
         ctk.CTkLabel(foot,text="ETHIOMOVE NETWORK",text_color="#9BB9D3",
-                     font=ctk.CTkFont(family=FONT,size=9,weight="bold")
-                     ).pack(anchor="w",padx=14,pady=(12,3))
+            font=ctk.CTkFont(family=FONT,size=9,weight="bold")).pack(anchor="w",padx=12,pady=(10,2))
         ctk.CTkLabel(foot,text="GTFS 2026 · Simulated buses",text_color="white",
-                     font=ctk.CTkFont(family=FONT,size=11)
-                     ).pack(anchor="w",padx=14,pady=(0,12))
-        main=ctk.CTkFrame(self.root,fg_color=P["bg"],corner_radius=0)
-        main.pack(side="left",fill="both",expand=True)
-        top=ctk.CTkFrame(main,fg_color=P["white"],corner_radius=0,height=66)
-        top.pack(fill="x"); top.pack_propagate(False)
+            font=ctk.CTkFont(family=FONT,size=10)).pack(anchor="w",padx=12,pady=(0,10))
+        main=ctk.CTkFrame(self.root,fg_color=P["bg"],corner_radius=0);main.pack(side="left",fill="both",expand=True)
+        top=ctk.CTkFrame(main,fg_color=P["white"],corner_radius=0,height=66);top.pack(fill="x");top.pack_propagate(False)
         ctk.CTkLabel(top,text="ADDIS ABABA  /  TRANSPORT NETWORK",text_color=P["muted"],
-                     font=ctk.CTkFont(family=FONT,size=10,weight="bold")
-                     ).pack(side="left",padx=28)
-        ctk.CTkLabel(top,text="●  "+self.user["role"].upper(),fg_color="#E5F6F2",
-                     text_color=P["teal"],corner_radius=9,
-                     font=ctk.CTkFont(family=FONT,size=10,weight="bold")
-                     ).pack(side="right",padx=24,pady=12)
-        notice=ctk.CTkFrame(main,fg_color="#FFF3DC",corner_radius=0,height=34)
-        notice.pack(fill="x"); notice.pack_propagate(False)
+            font=ctk.CTkFont(family=FONT,size=10,weight="bold")).pack(side="left",padx=24)
+        ctk.CTkLabel(top,text="●  "+self.user["role"].upper(),fg_color="#E5F6F2",text_color=P["teal"],
+            corner_radius=9,font=ctk.CTkFont(family=FONT,size=10,weight="bold")).pack(side="right",padx=(8,20),pady=12)
+        ctk.CTkButton(top,text="Logout",width=84,height=34,corner_radius=9,fg_color=P["nav"],
+            hover_color=P["nav2"],command=self.logout).pack(side="right",padx=(8,4),pady=12)
+        notice=ctk.CTkFrame(main,fg_color="#FFF3DC",corner_radius=0,height=34);notice.pack(fill="x");notice.pack_propagate(False)
         ctk.CTkLabel(notice,text="GTFS route data  ·  Bus movement and occupancy are simulated, not live.",
-                     text_color="#805712",font=ctk.CTkFont(family=FONT,size=10,weight="bold")
-                     ).pack(anchor="w",padx=24,pady=7)
-        # Scrollable workspace: long route, fleet, fare and admin pages remain accessible.
-        workspace=tk.Frame(main,bg=P["bg"])
-        workspace.pack(fill="both",expand=True)
+            text_color="#805712",font=ctk.CTkFont(family=FONT,size=10,weight="bold")).pack(anchor="w",padx=24,pady=7)
+        workspace=tk.Frame(main,bg=P["bg"]);workspace.pack(fill="both",expand=True)
         self.content_canvas=tk.Canvas(workspace,bg=P["bg"],highlightthickness=0)
         self.content_scrollbar=ttk.Scrollbar(workspace,orient="vertical",command=self.content_canvas.yview)
         self.content_canvas.configure(yscrollcommand=self.content_scrollbar.set)
-        self.content_scrollbar.pack(side="right",fill="y")
-        self.content_canvas.pack(side="left",fill="both",expand=True)
-        self.area=tk.Frame(self.content_canvas,bg=P["bg"])
-        self.area_window=self.content_canvas.create_window((0,0),window=self.area,anchor="nw")
-        self.area.bind("<Configure>",lambda event:self.content_canvas.configure(
-            scrollregion=self.content_canvas.bbox("all")))
-        self.content_canvas.bind("<Configure>",lambda event:self.content_canvas.itemconfigure(
-            self.area_window,width=event.width))
-        self.content_canvas.bind("<Enter>",self._enable_workspace_scroll)
-        self.content_canvas.bind("<Leave>",self._disable_workspace_scroll)
+        self.content_scrollbar.pack(side="right",fill="y");self.content_canvas.pack(side="left",fill="both",expand=True)
+        self.area=tk.Frame(self.content_canvas,bg=P["bg"]);self.area_window=self.content_canvas.create_window((0,0),window=self.area,anchor="nw")
+        self.area.bind("<Configure>",lambda event:self.content_canvas.configure(scrollregion=self.content_canvas.bbox("all")))
+        self.content_canvas.bind("<Configure>",lambda event:self.content_canvas.itemconfigure(self.area_window,width=event.width))
+        self.content_canvas.bind("<Enter>",self._enable_workspace_scroll);self.content_canvas.bind("<Leave>",self._disable_workspace_scroll)
         ctk.CTkLabel(main,text="EthioMove student prototype  •  Python + CustomTkinter + SQLite",
-                     text_color="#8B9AAC",font=ctk.CTkFont(family=FONT,size=9)
-                     ).pack(side="bottom",pady=8)
+            text_color="#8B9AAC",font=ctk.CTkFont(family=FONT,size=9)).pack(side="bottom",pady=8)
         self._build_floating_chat(main)
     def _enable_workspace_scroll(self,event=None):
         self.content_canvas.bind_all("<MouseWheel>",self._scroll_workspace)
@@ -502,7 +497,23 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
         if messagebox.askyesno("Confirm",f"Delete {s}?"):
             try:self.db.delete_stop(s);self.refresh_admin()
             except Exception as ex:messagebox.showerror("Cannot delete stop",str(ex))
+    def logout(self):
+        if not messagebox.askyesno("Logout","Sign out of EthioMove and return to the login screen?",parent=self.root):return
+        self.active=False
+        try:
+            from auth import authenticate
+            user=authenticate(self.root)
+            if not user:
+                self.root.destroy();return
+            for widget in self.root.winfo_children():widget.destroy()
+            app=EthioMoveApp(self.root,user);self.root.app=app
+        except Exception:
+            details=traceback.format_exc()
+            messagebox.showerror("Login failed",details,parent=self.root)
+            self.root.destroy()
+
     def _tick(self):
+        if not self.active:return
         if self.page=="Overview" and hasattr(self,"dashmap") and self.dashmap.winfo_exists():self.draw_map(self.dashmap)
         if self.page=="Live map" and hasattr(self,"addis_map") and self.addis_map.winfo_exists():self.addis_map.refresh_positions()
         self.sim.advance();self.capacity.advance();self.root.after(2500,self._tick)
