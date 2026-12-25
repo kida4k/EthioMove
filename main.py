@@ -633,11 +633,12 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
 
     def _tick(self):
         if not self.active:return
+        if self.page=="Overview" and hasattr(self,"dashmap") and self.dashmap.winfo_exists():self.draw_map(self.dashmap)
         if self.page=="Live map" and hasattr(self,"addis_map") and self.addis_map.winfo_exists():self.addis_map.refresh_positions()
-        self.sim.advance();self.capacity.advance();self.root.after(2500,self._tick)
+        self.sim.advance();self.capacity.advance();self.root.after(4000,self._tick)
 
     def import_gtfs(self):
-        if not messagebox.askyesno("Import GTFS 2026","Replace local route, stop and vehicle records with published GTFS bus data? Two simulated IDs per route will be created."): return
+        if not messagebox.askyesno("Import GTFS 2026","Replace local route and stop records with published GTFS bus data? The fleet will use one bus per route direction up to 15 km and two above 15 km."): return
         try:
             result=import_bus_feed(self.db)
             result["vehicles"] = self.db.sync_simulated_bus_fleet()
