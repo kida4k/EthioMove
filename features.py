@@ -199,11 +199,18 @@ class FeaturePages:
         self.heading("Fleet intelligence","Route progress, next stop and simulated occupancy for each demo vehicle.")
         toolbar=tk.Frame(self.area,bg="#F3F6FA");toolbar.pack(fill="x",pady=(0,8))
         ttk.Button(toolbar,text="Refresh fleet",command=lambda:self.show_page("Fleet")).pack(side="left")
-        tk.Label(toolbar,text=str(len(self.sim.vehicles))+" simulated vehicles · local simulation",bg="#F3F6FA",fg="#738397",font=("Segoe UI",9)).pack(side="left",padx=10)
+        tk.Label(toolbar,text=str(len(visible_vehicles))+" active / "+str(len(self.sim.vehicles))+" total · simulated fleet",bg="#F3F6FA",fg="#738397",font=("Segoe UI",9)).pack(side="left",padx=10)
         routes={r["name"]:r for r in self.db.get_routes()}
+        visible_vehicles=[v for v in self.sim.vehicles if v.get("status","Active") != "Inactive"]
         for vehicle in self.sim.vehicles:
             route=routes.get(vehicle.get("route"))
             card=self.panel(self.area,vehicle.get("name","Vehicle")); card.pack(fill="x",pady=5)
+            status=vehicle.get("status","Active")
+            tk.Label(card,text="STATUS · "+status.upper(),bg="white",fg=("#159783" if status!="Inactive" else "#B54747"),
+                     font=("Segoe UI",9,"bold")).pack(anchor="w",padx=16,pady=(2,4))
+            if self.user.get("role")=="admin":
+                action=("Deactivate bus" if status!="Inactive" else "Activate bus")
+                ttk.Button(card,text=action,command=lambda n=vehicle.get("name"),a=(status=="Inactive"):self._set_bus_active(n,a)).pack(anchor="e",padx=14,pady=(0,8))
             if not route:
                 tk.Label(card,text="No route is assigned to this vehicle.",bg="white",fg="#738397").pack(anchor="w",padx=16,pady=12)
                 continue
@@ -217,6 +224,40 @@ class FeaturePages:
                 bg="white",fg="#738397",font=("Segoe UI",9)).pack(anchor="w",padx=16,pady=(2,12))
         tk.Label(self.area,text="Simulation only — no live GPS or passenger sensor feed is connected.",
                  bg="#F5F7FB",fg="#A66B14",font=("Segoe UI",9,"bold")).pack(anchor="w",pady=10)
+
+    def _set_bus_active(self, name, active):
+        if self.user.get("role") != "admin":
+            messagebox.showerror("Access denied","Only administrators can change bus status.",parent=self.root)
+            return
+        try:
+            self.db.set_vehicle_active(name, active)
+            self.sim=__import__("gps_simulator").VehicleSimulator(self.db.get_vehicles())
+            from mobility import CapacityDemo
+            self.capacity=CapacityDemo(self.sim.vehicles)
+            self._audit("Activate bus" if active else "Deactivate bus",name)
+            self.show_page("Fleet")
+        except Exception as exc:
+            messagebox.showerror("Bus status",str(exc),parent=self.root)
+
+    def arrivals_page(self):
+        self.heading("Bus arrivals","Estimated arrivals from the local simulator. These are not live operator predictions.")
+        routes={r["name"]:r for r in self.db.get_routes()}
+        active=[v for v in self.sim.vehicles if v.get("status","Active")!="Inactive"]
+        panel=self.panel(self.area,"Active buses","Arrival times are calculated from route progress and average route time.")
+        panel.pack(fill="both",expand=True)
+        frame,tree=self.tree(panel,("bus","route","next","minutes","status"),
+                             ("BUS","ROUTE","NEXT STOP","EST. MIN","DATA STATUS"))
+        frame.pack(fill="both",expand=True,padx=12,pady=12)
+        for v in active:
+            route=routes.get(v.get("route"))
+            if not route or not route.get("stops"): continue
+            stops=route["stops"]; progress=max(0,min(.999,float(v.get("position",0))))
+            idx=min(len(stops)-1,int(progress*len(stops)))
+            remaining=max(1,round((1-progress)*float(route.get("minutes",0))))
+            tree.insert("","end",values=(v.get("name"),route["name"],stops[min(idx+1,len(stops)-1)],
+                                         str(remaining)+" min","SIMULATED"))
+        if not active:
+            tk.Label(panel,text="There are currently no active buses.",bg="white",fg="#738397").pack(anchor="w",padx=18,pady=12)
 
     def advanced_analytics_page(self):
         self.heading("Advanced analytics","Network structure and route coverage indicators from the local dataset.")
