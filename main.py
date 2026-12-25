@@ -2,6 +2,7 @@
 import tkinter as tk
 import sys
 import traceback
+import threading
 import customtkinter as ctk
 from tkinter import ttk, messagebox, simpledialog
 from database import TransportDB
@@ -33,6 +34,7 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
                 print("GTFS import complete:", import_result)
         except Exception as exc:
             print("GTFS auto-import skipped:", exc)
+        self.db.sync_simulated_bus_fleet()
         self.sim=VehicleSimulator(self.db.get_vehicles()); self.capacity=CapacityDemo(self.sim.vehicles); self.journeys=JourneyEngine(self.db); self.analytics=Analytics(self.db); self.assistant=Assistant(self.db); self.page="Overview"; self.init_feature_pages(); ctk.set_appearance_mode(self.feature_store.preferences()["theme"])
         self.style=ttk.Style()
         try:self.style.theme_use("clam")
@@ -577,7 +579,6 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
 
     def _tick(self):
         if not self.active:return
-        if self.page=="Overview" and hasattr(self,"dashmap") and self.dashmap.winfo_exists():self.draw_map(self.dashmap)
         if self.page=="Live map" and hasattr(self,"addis_map") and self.addis_map.winfo_exists():self.addis_map.refresh_positions()
         self.sim.advance();self.capacity.advance();self.root.after(2500,self._tick)
 
