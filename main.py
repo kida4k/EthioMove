@@ -304,9 +304,17 @@ class EthioMoveApp:
                 tk.Label(left,text='Via: {} · {} passenger level (simulated)'.format(' → '.join(leg['stops']),leg['capacity']),bg='white',fg=P['muted'],font=(FONT,8)).pack(anchor='w',pady=(1,5))
             tk.Label(row,text='{} min incl. waits\n{:.2f} ETB estimate'.format(j['minutes'],j['fare']),bg='white',fg=P['teal'],font=(FONT,10,'bold'),justify='right').pack(side='right')
     def tree(self,parent,cols,heads):
-        frame=tk.Frame(parent,bg="white",highlightthickness=1,highlightbackground=P["line"]); t=ttk.Treeview(frame,columns=cols,show="headings")
-        for c,h in zip(cols,heads):t.heading(c,text=h);t.column(c,width=140,anchor="w")
-        t.pack(fill="both",expand=True);return frame,t
+        frame=tk.Frame(parent,bg="white",highlightthickness=1,highlightbackground=P["line"])
+        frame.grid_rowconfigure(0,weight=1);frame.grid_columnconfigure(0,weight=1)
+        t=ttk.Treeview(frame,columns=cols,show="headings")
+        for c,h in zip(cols,heads):
+            t.heading(c,text=h);t.column(c,width=150,anchor="w",stretch=True)
+        ybar=ttk.Scrollbar(frame,orient="vertical",command=t.yview)
+        xbar=ttk.Scrollbar(frame,orient="horizontal",command=t.xview)
+        t.configure(yscrollcommand=ybar.set,xscrollcommand=xbar.set)
+        t.grid(row=0,column=0,sticky="nsew");ybar.grid(row=0,column=1,sticky="ns")
+        xbar.grid(row=1,column=0,sticky="ew")
+        return frame,t
     def routes_page(self):
         self.heading("Route directory","GTFS 2026 public bus routes imported from AddisMap + DT4A.")
         f,t=self.tree(self.area,("code","name","distance","stops","minutes"),("BUS NO.","ROUTE","DISTANCE KM","STOPS PASSED","EST. MIN"));f.pack(fill="both",expand=True)
