@@ -112,16 +112,49 @@ class TransportDB:
         return json.loads(row[0]) if row and row[0] else []
 
     def sync_simulated_bus_fleet(self):
-        """Keep a small bus-only demo fleet; preserve administrator active/inactive choices."""
+        """Maintain exactly 60 simulated buses, weighted toward longer routes."""
+        target = 60
         routes = self.get_routes(include_shapes=False)
+        if not routes:
+            with self.connect() as con:
+                con.execute("DELETE FROM vehicles")
+            return 0
+
+        # Keep every route represented when there are at most 60 directions.
+        # Allocate remaining buses by a stable weight using route distance and stop count.
+        ordered = sorted(routes, key=lambda r: (str(r.get("code") or "").casefold(),
+                                                str(r.get("name") or "").casefold(),
+                                                int(r.get("id") or 0)))
+        weights = {}
+        for route in ordered:
+            distance = max(0.0, float(route.get("distance_km") or 0))
+            stop_count = max(2, len(route.get("stops") or []))
+            weights[route["id"]] = max(1.0, distance, stop_count * 1.5)
+
+        allocation = {route["id"]: 0 for route in ordered}
+        if len(ordered) >= target:
+            # If the feed has more route directions than buses, select 60
+            # directions with the strongest coverage weight; all route records remain.
+            selected = sorted(ordered, key=lambda r: (-weights[r["id"]], str(r.get("name") or "")))[:target]
+            for route in selected:
+                allocation[route["id"]] = 1
+        else:
+            for route in ordered:
+                allocation[route["id"]] = 1
+            remaining = target - len(ordered)
+            for _ in range(remaining):
+                route = max(ordered, key=lambda r: (
+                    weights[r["id"]] / (allocation[r["id"]] + 1),
+                    -int(r.get("id") or 0)))
+                allocation[route["id"]] += 1
+
         with self.connect() as con:
             existing = {row[0]: row[1] for row in
                         con.execute("SELECT name,status FROM vehicles").fetchall()}
             desired = {}
-            for route in routes:
-                code = route.get("code") or str(route.get("id"))
-                count = 2 if float(route.get("distance_km") or 0) > 15 else 1
-                for number in range(1, count + 1):
+            for route in ordered:
+                for number in range(1, allocation[route["id"]] + 1):
+                    code = route.get("code") or str(route.get("id"))
                     name = "{}-{}-{:02d}".format(code, route["id"], number)
                     desired[name] = route["name"]
             con.execute("DELETE FROM vehicles")
