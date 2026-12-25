@@ -151,11 +151,12 @@ def _import_text_feed():
                 "shape": geometry})
     if not records:
         raise RuntimeError("GTFS files were found, but no usable bus route directions could be imported.")
-    # The project agreed to publish a manageable set of 60 genuine GTFS directions.
-    # Sort deterministically by the source route code; never create placeholder routes.
+    # Preserve every usable GTFS route direction. A bus route number can
+    # have multiple direction records (for example inbound and outbound).
     records.sort(key=lambda item: (str(item.get("code", "")).casefold(),
-                                   str(item.get("direction_id", ""))))
-    return records[:60], details
+                                   str(item.get("direction_id", "")),
+                                   str(item.get("name", "")).casefold()))
+    return records, details
 
 def import_bus_feed(db):
     packaged = _read_package()
