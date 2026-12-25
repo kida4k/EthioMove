@@ -12,12 +12,13 @@ from my_ai_app import Assistant
 from auth import authenticate, create_first_admin, count_users
 from gtfs_importer import import_bus_feed
 from features import FeaturePages
+from advanced_features import AdvancedFeaturePages
 
 P={"bg":"#F3F6FA","white":"#FFFFFF","nav":"#14263D","nav2":"#213D5B","ink":"#192D45","muted":"#738397","line":"#E3EAF2","blue":"#3478F6","teal":"#159783","amber":"#D18B25"}
 FONT="Segoe UI"
 
-class EthioMoveApp(FeaturePages):
-    PAGES=["Overview","Live map","Plan a trip","Compare journeys","Stops","Routes","Fleet","Fares","Saved journeys","Assistant","Analytics","Advanced analytics","Service alerts","Settings","Feedback","Data quality","Manage data"]
+class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
+    PAGES=["Overview","Live map","Plan a trip","Compare journeys","Stops","Routes","Fleet","Fares","Saved journeys","Assistant","Analytics","Advanced analytics","Service alerts","Settings","Feedback","Data quality","Manage data","AI assistant 2.0","Route editor","Reports","Network gap analysis","Admin history"]
     def __init__(self,root,user=None):
         self.user=user or {'role':'user','full_name':'Passenger'}
         self.root=root; root.title("EthioMove | Urban Mobility"); root.geometry("1380x860"); root.minsize(1100,720); root.configure(fg_color=P["bg"])
@@ -56,8 +57,8 @@ class EthioMoveApp(FeaturePages):
                      font=ctk.CTkFont(family=FONT,size=10,weight="bold")
                      ).pack(anchor="w",padx=22,pady=(0,10))
         self.nav={}
-        icons=["⌂","⌖","⇄","⇆","●","▤","▣","◇","☆","✦","▥","▤","!","⚙","✉","✓","⚙"]
-        visible_pages=self.PAGES if self.user.get("role")=="admin" else [p for p in self.PAGES if p!="Manage data"]
+        icons=["⌂","⌖","⇄","⇆","●","▤","▣","◇","☆","✦","▥","▤","!","⚙","✉","✓","⚙","✧","✎","⇩","⌕","▤"]
+        visible_pages=self.PAGES if self.user.get("role")=="admin" else [p for p in self.PAGES if p not in ("Manage data","Route editor","Admin history")]
         for name in visible_pages:
             ico=icons[self.PAGES.index(name)]
             b=ctk.CTkButton(side,text=f"{ico}   {self.tr(name)}",anchor="w",height=44,corner_radius=10,
@@ -208,7 +209,9 @@ class EthioMoveApp(FeaturePages):
                "Analytics":self.analytics_page,"Advanced analytics":self.advanced_analytics_page,
                "Service alerts":self.alerts_page,"Settings":self.settings_page,
                "Feedback":self.feedback_page,"Data quality":self.data_quality_page,
-               "Manage data":self.admin_page}
+               "Manage data":self.admin_page,"AI assistant 2.0":self.ai_v2_page,
+               "Route editor":self.route_editor_page,"Reports":self.reports_page,
+               "Network gap analysis":self.gap_analysis_page,"Admin history":self.admin_history_page}
         if name not in pages:
             raise ValueError("Unknown EthioMove page: " + str(name))
         self.page=name
