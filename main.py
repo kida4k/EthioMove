@@ -641,7 +641,6 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
         if not messagebox.askyesno("Import GTFS 2026","Replace local route and stop records with published GTFS bus data? The fleet will use one bus per route direction up to 15 km and two above 15 km."): return
         try:
             result=import_bus_feed(self.db)
-            result["vehicles"] = self.db.sync_simulated_bus_fleet()
             self.sim=VehicleSimulator(self.db.get_vehicles()); self.capacity=CapacityDemo(self.sim.vehicles)
             self.journeys=JourneyEngine(self.db); self.analytics=Analytics(self.db)
             messagebox.showinfo("Import complete",str(result["routes"])+" routes, "+str(result["stops"])+" stops, "+str(result["vehicles"])+" simulated vehicles. "+result["attribution"])
