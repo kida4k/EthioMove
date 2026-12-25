@@ -71,8 +71,8 @@ class Assistant:
             from groq import Groq
 
             model = os.environ.get(
-                "ETHIOMOVE_GROQ_MODEL", "openai/gpt-oss-120b"
-            ).strip() or "openai/gpt-oss-120b"
+                "ETHIOMOVE_GROQ_MODEL", "openai/gpt-oss-20b"
+            ).strip() or "openai/gpt-oss-20b"
             client = Groq(api_key=api_key, timeout=25.0)
             response = client.chat.completions.create(
                 model=model,
@@ -116,11 +116,20 @@ class Assistant:
             error_name = type(exc).__name__
             message = str(exc).casefold()
             if "401" in message or "authentication" in message or "api key" in message:
-                self.last_error = "Groq authentication failed; check your local API key."
-            elif "404" in message or "model" in message:
-                self.last_error = "The configured Groq model is unavailable; check ETHIOMOVE_GROQ_MODEL."
+                self.last_error = "Groq authentication failed; check that GROQ_API_KEY is valid."
+            elif "model_permission_blocked_org" in message or ("403" in message and "model" in message):
+                self.last_error = (
+                    f"The Groq organization has not enabled model '{model}'. "
+                    "Choose an enabled model with ETHIOMOVE_GROQ_MODEL."
+                )
+            elif "404" in message or "model_not_found" in message:
+                self.last_error = f"Groq could not find model '{model}'. Check ETHIOMOVE_GROQ_MODEL."
             elif "rate" in message or "429" in message:
-                self.last_error = "Groq rate limit reached; try again later."
+                self.last_error = "Groq rate limit reached; wait a little and try again."
+            elif "timeout" in message or "timed out" in message:
+                self.last_error = "The Groq request timed out. Check internet access and try again."
+            elif "403" in message or "permission" in message:
+                self.last_error = "Groq denied this request. Check the API key's access and model permissions."
             else:
                 self.last_error = f"Groq connection failed ({error_name}). Check internet access and try again."
             return None
