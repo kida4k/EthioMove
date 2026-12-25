@@ -23,6 +23,7 @@ class JourneyEngine:
                         "to": end, "route": route,
                         "minutes": max(1, round(route["minutes"] * span / total)),
                         "fare": round(route["fare"] * span / total, 2),
+                        "distance_km": round(float(route.get("distance_km", 0) or 0) * span / total, 2),
                         "wait": route["wait"] if i == 0 else 3,
                         "capacity": route["capacity"],
                         "stops": stops[i:j + 1],
@@ -48,6 +49,7 @@ class JourneyEngine:
                     continue
                 leg = {"route": edge["route"]["name"], "from": stop, "to": nxt,
                        "minutes": edge["minutes"], "fare": edge["fare"],
+                       "distance_km": edge["distance_km"],
                        "wait": edge["wait"], "capacity": edge["capacity"],
                        "stops": edge["stops"]}
                 heapq.heappush(queue, (minutes + edge["minutes"] + edge["wait"],
