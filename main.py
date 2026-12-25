@@ -210,7 +210,7 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
                "Manage data":self.admin_page,"AI assistant 2.0":self.ai_v2_page,
                "Route editor":self.route_editor_page,"Reports":self.reports_page,
                "Network gap analysis":self.gap_analysis_page,"Admin history":self.admin_history_page}
-        allowed=self.PAGES if self.user.get("role")=="admin" else self.PASSENGER_PAGES
+        allowed=[p for p in self.PAGES if p!="Saved journeys"] if self.user.get("role")=="admin" else self.PASSENGER_PAGES
         if name not in allowed:
             messagebox.showerror("Access denied","This page is not available for your account role.",parent=self.root)
             return
