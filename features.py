@@ -79,6 +79,29 @@ class FeaturePages:
     def init_feature_pages(self):
         self.feature_store = FeatureStore(self.db.path, self.user.get("username") or self.user.get("full_name"))
 
+    def tr(self, value):
+        if self.feature_store.preferences().get("language") != "አማርኛ":
+            return value
+        translations = {
+            "Overview":"አጠቃላይ እይታ", "Live map":"የቀጥታ ካርታ", "Plan a trip":"ጉዞ እቅድ",
+            "Compare journeys":"ጉዞዎችን አወዳድር", "Stops":"ማቆሚያዎች", "Routes":"መስመሮች",
+            "Fleet":"የአውቶቡስ ስብስብ", "Fares":"ዋጋዎች", "Saved journeys":"የተቀመጡ ጉዞዎች",
+            "Assistant":"ረዳት", "Analytics":"ትንታኔ", "Advanced analytics":"የላቀ ትንታኔ",
+            "Service alerts":"የአገልግሎት ማስታወቂያዎች", "Settings":"ቅንብሮች",
+            "Feedback":"አስተያየት", "Data quality":"የውሂብ ጥራት", "Manage data":"ውሂብ አስተዳድር",
+            "Compare journeys":"ጉዞዎችን አወዳድር",
+            "Compare the same trip by travel time, fare and number of transfers.":"ተመሳሳይ ጉዞን በጊዜ፣ በዋጋ እና በቀያይር ብዛት ያወዳድሩ።",
+            "Stop directory":"የማቆሚያ ዝርዝር",
+            "Select a stop to see routes serving it and adjacent stops.":"የሚያገለግሉትን መስመሮችና አጎራባች ማቆሚያዎችን ለማየት ማቆሚያ ይምረጡ።",
+            "Your saved origin and destination pairs are stored locally on this device.":"የተቀመጡ የመነሻና መድረሻ ጥንዶች በዚህ መሣሪያ ላይ ይቀመጣሉ።",
+            "Network structure and route coverage indicators from the local dataset.":"ከአካባቢያዊ ውሂብ የኔትወርክ መዋቅርና የመስመር ሽፋን መለኪያዎች።",
+            "Network notices are local project announcements, not a live operator alert feed.":"የኔትወርክ ማስታወቂያዎች የፕሮጀክቱ መልዕክቶች ናቸው፤ የኦፕሬተር ቀጥታ ማስጠንቀቂያ አይደሉም።",
+            "Choose your preferred theme, language and interface text size.":"የገጽታ፣ ቋንቋ እና የጽሑፍ መጠን ምርጫዎን ይምረጡ።",
+            "Share a suggestion or report a data issue. Feedback is stored locally.":"ሐሳብ ያጋሩ ወይም የውሂብ ችግር ያሳውቁ። አስተያየቱ በአካባቢው ይቀመጣል።",
+            "A local consistency check of route directions, stop references and geometry.":"የመስመር አቅጣጫዎችን፣ ማቆሚያ ማጣቀሻዎችን እና ጂኦሜትሪን የሚመረምር የአካባቢ ማረጋገጫ።"
+        }
+        return translations.get(value, value)
+
     def _feature_heading(self, title, subtitle):
         self.heading(title, subtitle)
 
@@ -266,7 +289,7 @@ class FeaturePages:
             messagebox.showinfo("Preferences saved","Your settings are saved on this device. Reopen a page to refresh its layout.",parent=self.root)
             self.show_page("Settings")
         ttk.Button(panel,text="Save preferences",command=save).pack(anchor="w",padx=18,pady=16)
-        tk.Label(self.area,text="Amharic support is enabled for the feature workspace; route names remain in the source feed language.",
+        tk.Label(self.area,text="Amharic translations cover navigation and key page headings; source GTFS stop and route names remain unchanged.",
                  bg="#F5F7FB",fg="#738397",font=("Segoe UI",9),wraplength=850,justify="left").pack(anchor="w",pady=12)
 
     def feedback_page(self):
