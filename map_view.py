@@ -23,7 +23,11 @@ class AddisMapView(tk.Frame):
         self.route_paths = {}
         self.route_lengths = {}
         self.route_by_name = {}
+        self.route_by_code = {}
         self.routes = self.database.get_routes(include_shapes=False)
+        for route in self.routes:
+            self.route_by_name[route['name']] = route['name']
+            self.route_by_code.setdefault(route.get('code') or '', []).append(route['name'])
         self._route_index = 0
         self._legend_index = 0
         self._destroyed = False
@@ -146,8 +150,15 @@ class AddisMapView(tk.Frame):
                 length = ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5
                 lengths.append(length)
                 total += length
-            self.route_lengths[route["name"]] = (lengths, total)
+            self.route_lengths[route['name']] = (lengths, total)
             self.map_widget.set_path(points, color=self.PALETTE[index % len(self.PALETTE)], width=3)
+            for vehicle in self.simulator.vehicles:
+                if vehicle.get('route') == route['name']:
+                    self.vehicle_paths[vehicle.get('name')] = points
+                    marker = self.vehicle_markers.get(vehicle.get('name'))
+                    if marker:
+                        lat, lon = self._position_for(points, vehicle.get('position', 0))
+                        marker.set_position(lat, lon)
         self._route_index = end
         if end < len(self.routes):
             self.after(2, self._draw_route_batch)
@@ -158,10 +169,10 @@ class AddisMapView(tk.Frame):
             return self.route_paths[key]
         if key in self.route_by_name:
             return self.route_paths.get(self.route_by_name[key])
-        match = next((r for r in self.routes if r.get("code") == key), None)
-        if match:
-            self.route_by_name[key] = match["name"]
-            return self.route_paths.get(match["name"])
+        matches = self.route_by_code.get(key, [])
+        if len(matches) == 1:
+            self.route_by_name[key] = matches[0]
+            return self.route_paths.get(matches[0])
         return None
 
     def _position_for(self, path, fraction):
