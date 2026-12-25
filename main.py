@@ -21,7 +21,8 @@ FONT="Segoe UI"
 
 class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
     PAGES=["Overview","Live map","Plan a trip","Compare journeys","Stops","Routes","Fleet","Fares","Saved journeys","Assistant","Arrivals","Service alerts","Settings","Feedback","Analytics","Advanced analytics","Data quality","Manage data","AI assistant 2.0","Route editor","Reports","Network gap analysis","Admin history"]
-    PASSENGER_PAGES=["Overview","Live map","Compare journeys","Stops","Routes","Fleet","Fares","Assistant","Settings","Feedback","Plan a trip","Saved journeys","Arrivals","Service alerts"]
+    PASSENGER_PAGES=["Overview","Plan a trip","Compare journeys","Live map","Arrivals","Stops","Routes","Fleet","Fares","Saved journeys","Feedback","Settings"]
+    ADMIN_PAGES=["Overview","Live map","Arrivals","Routes","Stops","Fleet","Fares","Plan a trip","Compare journeys","Reports","Feedback","Settings","Admin history"]
     def __init__(self,root,user=None):
         self.user=user or {'role':'user','full_name':'Passenger'}
         self.active=True
@@ -65,14 +66,28 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
         nav_inner.bind("<Configure>",lambda e:nav_canvas.configure(scrollregion=nav_canvas.bbox("all")))
         nav_canvas.bind("<Configure>",lambda e:nav_canvas.itemconfigure(nav_window,width=e.width))
         self.nav={}
-        icons=["⌂","⌖","⇄","⇆","●","▤","▣","◇","☆","✦","▥","▤","!","⚙","✉","✓","⚙","✧","✎","⇩","⌕","▤","◷"]
-        visible_pages=[p for p in self.PAGES if p!="Saved journeys"] if self.user.get("role")=="admin" else self.PASSENGER_PAGES
-        for name in visible_pages:
-            nav_label={"Assistant":"AI assistant","Service alerts":"Alerts"}.get(name,name)
-            b=ctk.CTkButton(nav_inner,text=f"{icons[self.PAGES.index(name)]}   {self.tr(nav_label)}",anchor="w",height=42,
-                corner_radius=9,fg_color="transparent",hover_color=P["nav2"],text_color="#D6E1EC",
-                font=ctk.CTkFont(family=FONT,size=12),command=lambda n=name:self.show_page(n))
-            b.pack(fill="x",padx=7,pady=2);self.nav[name]=b
+        passenger_groups=[
+            ("YOUR JOURNEY", [("Overview","⌂"),("Plan a trip","➜"),("Compare journeys","⇄"),("Live map","⌖")]),
+            ("NETWORK", [("Arrivals","◷"),("Stops","●"),("Routes","▤"),("Fleet","▣"),("Fares","◇")]),
+            ("PERSONAL", [("Saved journeys","☆"),("Feedback","✉"),("Settings","⚙")]),
+        ]
+        admin_groups=[
+            ("MONITOR", [("Overview","⌂"),("Live map","⌖"),("Arrivals","◷")]),
+            ("NETWORK MANAGEMENT", [("Routes","▤"),("Stops","●"),("Fleet","▣"),("Fares","◇")]),
+            ("JOURNEY TOOLS", [("Plan a trip","➜"),("Compare journeys","⇄")]),
+            ("ADMINISTRATION", [("Reports","▥"),("Feedback","✉"),("Settings","⚙"),("Admin history","◷")]),
+        ]
+        groups=admin_groups if self.user.get("role")=="admin" else passenger_groups
+        for group_title, items in groups:
+            tk.Label(nav_inner,text=group_title,bg=P["nav"],fg="#8299B2",
+                     font=(FONT,8,"bold"),anchor="w").pack(fill="x",padx=15,pady=(13,4))
+            for name, glyph in items:
+                label={"Fleet":"Fleet management" if self.user.get("role")=="admin" else "Fleet",
+                       "Arrivals":"Arrivals & alerts"}.get(name,name)
+                b=ctk.CTkButton(nav_inner,text=f"{glyph}   {self.tr(label)}",anchor="w",height=40,
+                    corner_radius=9,fg_color="transparent",hover_color=P["nav2"],text_color="#D6E1EC",
+                    font=ctk.CTkFont(family=FONT,size=12),command=lambda n=name:self.show_page(n))
+                b.pack(fill="x",padx=7,pady=2);self.nav[name]=b
         def nav_wheel(event):
             if getattr(event,"delta",0):nav_canvas.yview_scroll(int(-event.delta/120),"units")
             elif getattr(event,"num",None)==4:nav_canvas.yview_scroll(-3,"units")
@@ -213,7 +228,7 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
                "Manage data":self.admin_page,"AI assistant 2.0":self.ai_v2_page,
                "Route editor":self.route_editor_page,"Reports":self.reports_page,
                "Network gap analysis":self.gap_analysis_page,"Admin history":self.admin_history_page}
-        allowed=[p for p in self.PAGES if p!="Saved journeys"] if self.user.get("role")=="admin" else self.PASSENGER_PAGES
+        allowed=self.ADMIN_PAGES if self.user.get("role")=="admin" else self.PASSENGER_PAGES
         if name not in allowed:
             messagebox.showerror("Access denied","This page is not available for your account role.",parent=self.root)
             return
