@@ -16,6 +16,7 @@ class AddisMapView(tk.Frame):
         self.simulator = simulator
         self.vehicle_markers = []
         self.vehicle_paths = []
+        self.vehicle_labels = []
         self.map_widget = tkintermapview.TkinterMapView(self, corner_radius=8)
         self.map_widget.pack(fill="both", expand=True)
         self.map_widget.set_position(9.022, 38.752)
@@ -46,23 +47,41 @@ class AddisMapView(tk.Frame):
             self.layer_button.configure(text="Switch to satellite")
 
     def _draw_network(self):
-        palette = ["#3478F6", "#159783", "#D18B25", "#8065C7", "#D45B72", "#238AAB"]
-        for index, route in enumerate(self.database.get_routes()):
-            raw = route.get("shape") or []
-            points = [(float(p[0]), float(p[1])) for p in raw if len(p) >= 2]
-            if len(points) >= 2:
-                self.route_paths[route["name"]] = points
-                self.map_widget.set_path(points, color=palette[index % len(palette)], width=3)
-            # GTFS stop coordinates are not stored in every version; route shapes remain the primary geometry.
-        legend = tk.Frame(self, bg="#FFFFFF", padx=10, pady=8)
-        legend.place(relx=0.0, rely=0.0, anchor="nw", x=10, y=10)
-        tk.Label(legend, text="BUS ROUTES", bg="#FFFFFF", fg="#526579",
-                 font=("Segoe UI", 8, "bold")).pack(anchor="w")
-        for index, route in enumerate(self.database.get_routes()[:5]):
-            tk.Label(legend, text="●  " + (route.get("code") or route["name"]),
-                     bg="#FFFFFF", fg=palette[index % len(palette)],
-                     font=("Segoe UI", 8)).pack(anchor="w")
-
+        # A high-contrast palette cycles across every imported route direction.
+        palette = ["#0057D9", "#E65100", "#008A55", "#8E24AA", "#C2185B",
+                   "#00838F", "#6D4C41", "#3949AB", "#7CB342", "#F9A825"]
+        routes=self.database.get_routes()
+        for index,route in enumerate(routes):
+            raw=route.get("shape") or []
+            points=[(float(p[0]),float(p[1])) for p in raw if len(p)>=2]
+            if len(points)>=2:
+                self.route_paths[route["name"]]=points
+                self.map_widget.set_path(points,color=palette[index%len(palette)],width=4)
+        legend=tk.Frame(self,bg="#FFFFFF",padx=10,pady=8,highlightthickness=1,highlightbackground="#D6E0EA")
+        legend.place(relx=0.0,rely=0.0,anchor="nw",x=10,y=10)
+        tk.Label(legend,text=f"BUS ROUTES · {len(routes)} DIRECTIONS",bg="#FFFFFF",fg="#26384D",
+                 font=("Segoe UI",8,"bold")).pack(anchor="w")
+        canvas=tk.Canvas(legend,width=235,height=180,bg="white",highlightthickness=0)
+        scrollbar=tk.Scrollbar(legend,orient="vertical",command=canvas.yview)
+        inner=tk.Frame(canvas,bg="white")
+        inner.bind("<Configure>",lambda e:canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.create_window((0,0),window=inner,anchor="nw")
+        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.pack(side="left",fill="y");scrollbar.pack(side="right",fill="y")
+        for index,route in enumerate(routes):
+            color=palette[index%len(palette)]
+            row=tk.Frame(inner,bg="white");row.pack(fill="x",anchor="w",pady=1)
+            tk.Label(row,text="●",fg=color,bg="white",font=("Segoe UI",10,"bold")).pack(side="left")
+            tk.Label(row,text=f'{route.get("code") or "—"} · {route["name"]}',
+                     fg="#26384D",bg="white",font=("Segoe UI",8),anchor="w",wraplength=200,
+                     justify="left").pack(side="left",padx=(5,0))
+        # Marker key: large yellow circles with dark outlines remain visible over map tiles.
+        key=tk.Frame(self,bg="white",padx=10,pady=6,highlightthickness=1,highlightbackground="#D6E0EA")
+        key.place(relx=1.0,rely=0.0,anchor="ne",x=-12,y=12)
+        tk.Label(key,text="●  SIMULATED BUS",fg="#F4B400",bg="white",
+                 font=("Segoe UI",9,"bold")).pack(anchor="w")
+        tk.Label(key,text="All bus markers are demo positions.",fg="#526579",bg="white",
+                 font=("Segoe UI",8)).pack(anchor="w")
     def _path_for_vehicle(self, vehicle):
         # Vehicle records store the full route name, including direction.
         # Use that unique key first so opposite directions never share a path.
@@ -102,11 +121,11 @@ class AddisMapView(tk.Frame):
 
     def _create_vehicle_markers(self):
         for vehicle in self.simulator.vehicles:
-            path = self._path_for_vehicle(vehicle)
-            self.vehicle_paths.append(path)
-            position = self._position_for(path, vehicle.get("position", 0))
-            marker = self.map_widget.set_marker(
-                position[0], position[1], text=vehicle.get("name", "Bus"))
+            path=self._path_for_vehicle(vehicle);self.vehicle_paths.append(path)
+            position=self._position_for(path,vehicle.get("position",0))
+            marker=self.map_widget.set_marker(position[0],position[1],
+                text=vehicle.get("name","Bus"),marker_color_circle="#FFD43B",
+                marker_color_outside="#1C2733",text_color="#111827")
             self.vehicle_markers.append(marker)
 
     def refresh_positions(self):
