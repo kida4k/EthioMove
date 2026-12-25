@@ -61,11 +61,13 @@ class TransportDB:
                     "INSERT INTO routes(name,stops_json,minutes,wait_minutes,capacity,fare) VALUES(?,?,?,?,?,?)",
                     [(n, json.dumps(s), m, w, c, f) for n,s,m,w,c,f in SEED_ROUTES]
                 )
+            # Existing vehicles remain active by default; only an explicit admin action disables one.
+            con.execute("UPDATE vehicles SET status='Active' WHERE status IS NULL OR status='' OR status='Simulated'")
             if con.execute("SELECT COUNT(*) FROM vehicles").fetchone()[0] == 0:
                 con.executemany("INSERT INTO vehicles(name,route_name,status) VALUES(?,?,?)",
-                    [("Demo 01", "Bole – Piassa", "Simulated"),
-                     ("Demo 02", "Bole – Merkato", "Simulated"),
-                     ("Demo 03", "Megenagna – Merkato", "Simulated")])
+                    [("Demo 01", "Bole – Piassa", "Active"),
+                     ("Demo 02", "Bole – Merkato", "Active"),
+                     ("Demo 03", "Megenagna – Merkato", "Active")])
 
     def get_stops(self):
         with self.connect() as con:
@@ -133,6 +135,14 @@ class TransportDB:
         with self.connect() as con:
             con.execute("DELETE FROM vehicles WHERE name=?", (name,))
 
+    def set_vehicle_active(self, name, active):
+        """Persist an administrator's activation choice for a vehicle."""
+        with self.connect() as con:
+            cur = con.execute("UPDATE vehicles SET status=? WHERE name=?",
+                              ("Active" if active else "Inactive", name))
+            if cur.rowcount == 0:
+                raise ValueError("Vehicle was not found.")
+
     def replace_gtfs_network(self, records, stop_details=None):
         """Replace the imported GTFS network, including estimated fares and stop coordinates."""
         stop_details = stop_details or []
@@ -170,5 +180,5 @@ class TransportDB:
                     con.execute(
                         "INSERT INTO vehicles(name,route_name,status) VALUES(?,?,?)",
                         (r["code"] + "-" + str(r.get("direction_id", "0")) + "-" + suffix,
-                         r["name"], "Simulated")
+                         r["name"], "Active")
                     )
