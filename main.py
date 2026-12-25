@@ -213,7 +213,9 @@ class EthioMoveApp(FeaturePages):
             raise ValueError("Unknown EthioMove page: " + str(name))
         self.page=name
         for n,b in self.nav.items():
-            b.configure(fg_color=P["nav2"] if n==name else "transparent",
+            icon_text=b.cget("text").split("   ")[0]
+            b.configure(text=f"{icon_text}   {self.tr(n)}",
+                        fg_color=P["nav2"] if n==name else "transparent",
                         text_color="white" if n==name else "#D6E1EC")
         self.clear()
         try:
