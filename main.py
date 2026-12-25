@@ -332,7 +332,7 @@ class EthioMoveApp:
         p=self.panel(self.area,"Chat with EthioMove");p.pack(fill="both",expand=True)
         self.chat=tk.Text(p,wrap="word",state="disabled",font=(FONT,10),bg="#FAFCFE",bd=0,padx=15,pady=12);self.chat.pack(fill="both",expand=True,padx=10,pady=10)
         row=tk.Frame(p,bg="white");row.pack(fill="x",padx=12,pady=(0,12));self.entry=tk.Entry(row,font=(FONT,10));self.entry.pack(side="left",fill="x",expand=True,ipady=9,padx=(0,8));self.entry.bind("<Return>",lambda e:self.reply());ttk.Button(row,text="Send",command=self.reply).pack(side="right")
-        self.add_chat("EthioMove","Hello! Ask about bus routes, stops, fare estimates or journey planning.")
+        self.add_chat("EthioMove","Hello! Ask about routes, stops, fares, journey planning or app features.")
     def add_chat(self,who,msg):
         self.chat.configure(state="normal");self.chat.insert("end",who+"\n"+msg+"\n\n");self.chat.configure(state="disabled");self.chat.see("end")
     def reply(self):
@@ -383,7 +383,7 @@ class EthioMoveApp:
                      font=(FONT, 12, "bold")).pack(side="right")
 
         routes = self.panel(lower, "Route summary",
-                            "Routes ordered by estimated journey duration.")
+                            "Routes ordered by journey duration.")
         routes.pack(side="left", fill="both", expand=True)
         for route in data["routes"]:
             tk.Label(routes,
