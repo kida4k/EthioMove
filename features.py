@@ -106,43 +106,38 @@ class FeaturePages:
         self.heading(title, subtitle)
 
     def compare_page(self):
-        self.heading("Compare journeys", "Compare the same trip by travel time, fare and number of transfers.")
-        stops = self.db.get_stops()
-        panel = self.panel(self.area, "Journey comparison", "All options are calculated from the local GTFS route network.")
-        panel.pack(fill="x", pady=(0,12))
-        form = tk.Frame(panel,bg="white"); form.pack(fill="x",padx=16,pady=14)
-        origin = tk.StringVar(value=stops[0] if stops else "")
-        destination = tk.StringVar(value=stops[-1] if len(stops)>1 else "")
-        tk.Label(form,text="FROM",bg="white",fg="#738397").grid(row=0,column=0,sticky="w")
-        tk.Label(form,text="TO",bg="white",fg="#738397").grid(row=0,column=1,sticky="w")
+        self.heading("Compare journeys","Compare every calculated option by time, indicative fare, transfers and route strengths.")
+        stops=self.db.get_stops();panel=self.panel(self.area,"Journey comparison","Choose the same origin and destination; all feasible paths found by the local planner are shown.")
+        panel.pack(fill="x",pady=(0,12));form=tk.Frame(panel,bg="white");form.pack(fill="x",padx=16,pady=14)
+        origin=tk.StringVar(value=stops[0] if stops else "");destination=tk.StringVar(value=stops[-1] if len(stops)>1 else "")
+        tk.Label(form,text="FROM",bg="white",fg="#738397").grid(row=0,column=0,sticky="w");tk.Label(form,text="TO",bg="white",fg="#738397").grid(row=0,column=1,sticky="w")
         ttk.Combobox(form,textvariable=origin,values=stops,state="readonly").grid(row=1,column=0,sticky="ew",padx=(0,10))
         ttk.Combobox(form,textvariable=destination,values=stops,state="readonly").grid(row=1,column=1,sticky="ew",padx=(0,10))
-        form.grid_columnconfigure(0,weight=1); form.grid_columnconfigure(1,weight=1)
-        results = tk.Frame(self.area,bg="#F5F7FB"); results.pack(fill="both",expand=True)
+        form.grid_columnconfigure(0,weight=1);form.grid_columnconfigure(1,weight=1);results=tk.Frame(self.area,bg="#F5F7FB");results.pack(fill="both",expand=True)
         def run():
-            for child in results.winfo_children(): child.destroy()
-            found = self.journeys.search(origin.get(),destination.get())
-            if not found:
-                tk.Label(results,text="No journey options were found for this stop pair.",bg="#F5F7FB",fg="#738397").pack(anchor="w")
-                return
-            categories = [
-                ("FASTEST",min(found,key=lambda x:x["minutes"])),
-                ("LOWEST FARE",min(found,key=lambda x:x["fare"])),
-                ("FEWEST TRANSFERS",min(found,key=lambda x:(x["transfers"],x["minutes"])))
-            ]
-            seen=set()
-            for label,item in categories:
-                key=tuple((leg["route"],leg["from"],leg["to"]) for leg in item["legs"])
-                if key in seen: continue
-                seen.add(key)
-                card=self.panel(results,label); card.pack(fill="x",pady=5)
-                tk.Label(card,text="{} min  ·  {:.2f} ETB  ·  {} transfer(s)".format(item["minutes"],item["fare"],item["transfers"]),
-                         bg="white",fg="#159783",font=("Segoe UI",12,"bold")).pack(anchor="w",padx=16,pady=(8,2))
-                tk.Label(card,text="  →  ".join(leg["route"] for leg in item["legs"]),bg="white",fg="#192D45",
-                         wraplength=850,justify="left").pack(anchor="w",padx=16,pady=(0,8))
+            for child in results.winfo_children():child.destroy()
+            found=self.journeys.search(origin.get(),destination.get())
+            if not found:tk.Label(results,text="No journey options were found for this stop pair.",bg="#F5F7FB",fg="#738397").pack(anchor="w");return
+            best_time=min(found,key=lambda x:x["minutes"]);best_fare=min(found,key=lambda x:x["fare"])
+            best_transfers=min(found,key=lambda x:(x["transfers"],x["minutes"]))
+            best_distance=min(found,key=lambda x:sum(float(l.get("distance_km",0)) for l in x["legs"]))
+            summary=tk.Frame(results,bg="#F5F7FB");summary.pack(fill="x",pady=(0,8))
+            for label,item in [("FASTEST",best_time),("LOWEST INDICATIVE FARE",best_fare),("FEWEST TRANSFERS",best_transfers),("SHORTEST DISTANCE",best_distance)]:
+                card=self.panel(summary,label);card.pack(side="left",fill="both",expand=True,padx=(0,6))
+                tk.Label(card,text=f'{item["minutes"]} min',bg="white",fg="#159783",font=("Segoe UI",13,"bold")).pack(anchor="w",padx=10,pady=(8,0))
+                tk.Label(card,text=f'{item["fare"]:.2f} ETB estimate',bg="white",fg="#738397",font=("Segoe UI",8)).pack(anchor="w",padx=10,pady=(0,8))
+            frame,tree=self.tree(results,("rank","minutes","fare","transfers","distance","strength","route"),("#","EST. MIN","ETB EST.","TRANSFERS","KM","BEST THING","ROUTE / DIRECTIONS"));frame.pack(fill="both",expand=True)
+            for c,w in [("rank",45),("minutes",80),("fare",90),("transfers",80),("distance",80),("strength",200),("route",450)]:tree.column(c,width=w)
+            for n,item in enumerate(found,1):
+                km=sum(float(l.get("distance_km",0)) for l in item["legs"]);strength=[]
+                if item is best_time:strength.append("Fastest")
+                if item is best_fare:strength.append("Cheapest estimate")
+                if item is best_transfers:strength.append("Fewest transfers")
+                if item is best_distance:strength.append("Shortest")
+                if not strength:strength.append("Alternative")
+                tree.insert("","end",values=(n,item["minutes"],f'{item["fare"]:.2f}',item["transfers"],f"{km:.2f}"," · ".join(strength)," → ".join(l["route"] for l in item["legs"])))
             ttk.Button(results,text="Save this origin and destination",command=lambda:self._save_trip(origin.get(),destination.get())).pack(anchor="w",pady=8)
-        ttk.Button(form,text="Compare options",command=run).grid(row=1,column=2,padx=4)
-        run()
+        ttk.Button(form,text="Compare options",command=run).grid(row=1,column=2,padx=4);run()
 
     def _save_trip(self, origin, destination):
         try:
@@ -152,36 +147,36 @@ class FeaturePages:
             messagebox.showerror("Could not save",str(exc),parent=self.root)
 
     def stops_page(self):
-        self.heading("Stop directory","Select a stop to see routes serving it and adjacent stops.")
-        wrap=tk.Frame(self.area,bg="#F5F7FB"); wrap.pack(fill="both",expand=True)
-        left=self.panel(wrap,"All network stops"); left.pack(side="left",fill="y",padx=(0,12))
-        listing=tk.Listbox(left,width=34,height=24,exportselection=False,font=("Segoe UI",10),bd=0,
-                           highlightthickness=0,selectbackground="#2563EB")
-        listing.pack(fill="y",padx=10,pady=10)
-        right=self.panel(wrap,"Stop information","Based on the imported route stop sequences.")
-        right.pack(side="left",fill="both",expand=True)
-        details=tk.Text(right,wrap="word",font=("Segoe UI",10),bg="white",bd=0,padx=18,pady=16)
-        details.pack(fill="both",expand=True,padx=8,pady=8)
-        routes=self.db.get_routes(); stops=self.db.get_stops()
-        for stop in stops: listing.insert("end",stop)
+        all_stops=sorted(self.db.get_stops(),key=str.casefold)
+        self.heading("Stop directory",f"All {len(all_stops)} unique stop names in the currently imported route-stop data.")
+        panel=self.panel(self.area,"Complete stop list","Search to filter. Select a stop to see serving routes and adjacent stops.");panel.pack(fill="both",expand=True)
+        search=tk.StringVar();top=tk.Frame(panel,bg="white");top.pack(fill="x",padx=14,pady=10)
+        tk.Label(top,text="SEARCH STOPS",bg="white",fg="#738397").pack(side="left");entry=ttk.Entry(top,textvariable=search);entry.pack(side="left",fill="x",expand=True,padx=10)
+        count=tk.Label(top,text="",bg="white",fg="#738397");count.pack(side="right")
+        body=tk.Frame(panel,bg="white");body.pack(fill="both",expand=True,padx=12,pady=(0,12))
+        left=tk.Frame(body,bg="white");left.pack(side="left",fill="both",expand=False)
+        listing=tk.Listbox(left,width=42,height=24,exportselection=False,font=("Segoe UI",9),bd=0,highlightthickness=1,highlightbackground="#E3EAF2",selectbackground="#2563EB")
+        sy=ttk.Scrollbar(left,orient="vertical",command=listing.yview);listing.configure(yscrollcommand=sy.set);listing.pack(side="left",fill="both",expand=True);sy.pack(side="right",fill="y")
+        right=tk.Frame(body,bg="white");right.pack(side="left",fill="both",expand=True,padx=(14,0))
+        details=tk.Text(right,wrap="word",font=("Segoe UI",10),bg="#FAFCFE",bd=0,padx=15,pady=14)
+        dy=ttk.Scrollbar(right,orient="vertical",command=details.yview);details.configure(yscrollcommand=dy.set);details.pack(side="left",fill="both",expand=True);dy.pack(side="right",fill="y")
+        routes=self.db.get_routes()
         def show(event=None):
             selected=listing.curselection()
             if not selected:return
-            name=listing.get(selected[0]); serving=[]; neighbors=[]
+            name=listing.get(selected[0]);serving=[];neighbors=[]
             for route in routes:
                 if name in route["stops"]:
-                    serving.append(route["name"])
-                    index=route["stops"].index(name)
-                    neighbors.extend(route["stops"][max(0,index-1):index]+route["stops"][index+1:index+2])
-            details.configure(state="normal"); details.delete("1.0","end")
-            details.insert("end",name+"\n\n")
-            details.insert("end","Routes serving this stop\n")
+                    serving.append(route["name"]);idx=route["stops"].index(name);neighbors.extend(route["stops"][max(0,idx-1):idx]+route["stops"][idx+1:idx+2])
+            details.configure(state="normal");details.delete("1.0","end");details.insert("end",name+"\n\nRoutes serving this stop\n")
             details.insert("end",("\n".join("• "+x for x in sorted(set(serving))) or "No route association found.")+"\n\n")
-            details.insert("end","Nearby stops in route sequences\n")
-            details.insert("end",", ".join(dict.fromkeys(neighbors)) or "No adjacent stop data.")
-            details.configure(state="disabled")
-        listing.bind("<<ListboxSelect>>",show)
-        if stops: listing.selection_set(0); show()
+            details.insert("end","Adjacent stops in route sequences\n"+(", ".join(dict.fromkeys(neighbors)) or "No adjacent stop data."));details.configure(state="disabled")
+        def populate(*_):
+            q=search.get().strip().casefold();items=[s for s in all_stops if q in s.casefold()];listing.delete(0,"end")
+            for name in items:listing.insert("end",name)
+            count.configure(text=f"{len(items)} / {len(all_stops)}")
+            if items:listing.selection_set(0);show()
+        listing.bind("<<ListboxSelect>>",show);search.trace_add("write",populate);populate()
 
     def saved_journeys_page(self):
         self.heading("Saved journeys","Your saved origin and destination pairs are stored locally on this device.")
