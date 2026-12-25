@@ -11,12 +11,13 @@ from mobility import JourneyEngine, CapacityDemo, Analytics
 from my_ai_app import Assistant
 from auth import authenticate, create_first_admin, count_users
 from gtfs_importer import import_bus_feed
+from features import FeaturePages
 
 P={"bg":"#F3F6FA","white":"#FFFFFF","nav":"#14263D","nav2":"#213D5B","ink":"#192D45","muted":"#738397","line":"#E3EAF2","blue":"#3478F6","teal":"#159783","amber":"#D18B25"}
 FONT="Segoe UI"
 
-class EthioMoveApp:
-    PAGES=["Overview","Live map","Plan a trip","Routes","Fleet","Fares","Assistant","Analytics","Manage data"]
+class EthioMoveApp(FeaturePages):
+    PAGES=["Overview","Live map","Plan a trip","Compare journeys","Stops","Routes","Fleet","Fares","Saved journeys","Assistant","Analytics","Advanced analytics","Service alerts","Settings","Feedback","Data quality","Manage data"]
     def __init__(self,root,user=None):
         self.user=user or {'role':'user','full_name':'Passenger'}
         self.root=root; root.title("EthioMove | Urban Mobility"); root.geometry("1380x860"); root.minsize(1100,720); root.configure(fg_color=P["bg"])
@@ -29,7 +30,7 @@ class EthioMoveApp:
                 print("GTFS import complete:", import_result)
         except Exception as exc:
             print("GTFS auto-import skipped:", exc)
-        self.sim=VehicleSimulator(self.db.get_vehicles()); self.capacity=CapacityDemo(self.sim.vehicles); self.journeys=JourneyEngine(self.db); self.analytics=Analytics(self.db); self.assistant=Assistant(self.db); self.page="Overview"
+        self.sim=VehicleSimulator(self.db.get_vehicles()); self.capacity=CapacityDemo(self.sim.vehicles); self.journeys=JourneyEngine(self.db); self.analytics=Analytics(self.db); self.assistant=Assistant(self.db); self.page="Overview"; self.init_feature_pages()
         self.style=ttk.Style()
         try:self.style.theme_use("clam")
         except tk.TclError:pass
@@ -42,9 +43,12 @@ class EthioMoveApp:
         side.pack(side="left",fill="y"); side.pack_propagate(False)
         brand=ctk.CTkFrame(side,fg_color="transparent")
         brand.pack(fill="x",padx=20,pady=(28,34))
-        ctk.CTkLabel(brand,text="E",width=42,height=42,corner_radius=13,
-                     fg_color=P["blue"],text_color="white",
-                     font=ctk.CTkFont(family=FONT,size=22,weight="bold")).pack(side="left")
+        logo=tk.Canvas(brand,width=46,height=46,bg=P["nav"],highlightthickness=0)
+        logo.pack(side="left")
+        logo.create_oval(4,3,42,41,fill=P["blue"],outline="")
+        logo.create_line(13,24,21,24,27,16,34,30,fill="white",width=3,smooth=True)
+        logo.create_oval(10,21,16,27,fill="white",outline="")
+        logo.create_oval(31,27,37,33,fill="white",outline="")
         ctk.CTkLabel(brand,text="EthioMove\nURBAN MOBILITY",justify="left",
                      text_color="white",font=ctk.CTkFont(family=FONT,size=15,weight="bold")
                      ).pack(side="left",padx=12)
@@ -52,7 +56,7 @@ class EthioMoveApp:
                      font=ctk.CTkFont(family=FONT,size=10,weight="bold")
                      ).pack(anchor="w",padx=22,pady=(0,10))
         self.nav={}
-        icons=["⌂","⌖","⇄","▤","▣","◇","✦","▥","⚙"]
+        icons=["⌂","⌖","⇄","⇆","●","▤","▣","◇","☆","✦","▥","▤","!","⚙","✉","✓","⚙"]
         visible_pages=self.PAGES if self.user.get("role")=="admin" else [p for p in self.PAGES if p!="Manage data"]
         for name in visible_pages:
             ico=icons[self.PAGES.index(name)]
@@ -197,8 +201,12 @@ class EthioMoveApp:
         return f
     def show_page(self,name):
         pages={"Overview":self.dashboard,"Live map":self.map_page,"Plan a trip":self.planner,
-               "Routes":self.routes_page,"Fleet":self.fleet_page,"Fares":self.fares_page,
-               "Assistant":self.assistant_page,"Analytics":self.analytics_page,
+               "Compare journeys":self.compare_page,"Stops":self.stops_page,
+               "Routes":self.routes_page,"Fleet":self.enhanced_fleet_page,"Fares":self.fares_page,
+               "Saved journeys":self.saved_journeys_page,"Assistant":self.assistant_page,
+               "Analytics":self.analytics_page,"Advanced analytics":self.advanced_analytics_page,
+               "Service alerts":self.alerts_page,"Settings":self.settings_page,
+               "Feedback":self.feedback_page,"Data quality":self.data_quality_page,
                "Manage data":self.admin_page}
         if name not in pages:
             raise ValueError("Unknown EthioMove page: " + str(name))
@@ -536,11 +544,12 @@ if __name__ == "__main__":
     startup_panel = ctk.CTkFrame(root, fg_color=P["bg"], corner_radius=0)
     startup_panel.pack(fill="both", expand=True)
 
-    ctk.CTkLabel(
-        startup_panel, text="E", width=64, height=64, corner_radius=18,
-        fg_color=P["blue"], text_color="white",
-        font=ctk.CTkFont(family=FONT, size=30, weight="bold")
-    ).pack(pady=(220, 18))
+    logo_canvas=tk.Canvas(startup_panel,width=72,height=72,bg=P["bg"],highlightthickness=0)
+    logo_canvas.pack(pady=(220,18))
+    logo_canvas.create_oval(5,5,67,67,fill=P["blue"],outline="")
+    logo_canvas.create_line(18,38,30,38,39,25,51,49,fill="white",width=4,smooth=True)
+    logo_canvas.create_oval(14,34,22,42,fill="white",outline="")
+    logo_canvas.create_oval(47,45,55,53,fill="white",outline="")
     ctk.CTkLabel(
         startup_panel, text="EthioMove", text_color=P["ink"],
         font=ctk.CTkFont(family=FONT, size=28, weight="bold")
