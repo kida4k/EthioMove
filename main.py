@@ -366,7 +366,10 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
             reverse=not reverse;sort_state.update(column=col,reverse=reverse)
             def key(iid):
                 r=rows[iid]
-                if col=="code":return str(r.get("code") or "").casefold()
+                if col=="code":
+                    value=str(r.get("code") or "").strip()
+                    try:return (0,int(value))
+                    except ValueError:return (1,value.casefold())
                 if col=="name":return r["name"].casefold()
                 if col=="distance":return float(r.get("distance_km") or 0)
                 if col=="minutes":return int(r.get("minutes") or 0)
