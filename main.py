@@ -314,19 +314,65 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
         ttk.Button(form,text="Find routes",command=self.find_routes).grid(row=0,column=2,padx=5,pady=20)
         self.results=tk.Frame(self.area,bg=P["bg"]); self.results.pack(fill="both",expand=True); self.find_routes()
     def find_routes(self):
-        if not hasattr(self,'results') or not self.results.winfo_exists(): return
-        for w in self.results.winfo_children(): w.destroy()
-        found=self.journeys.search(self.start.get(),self.end.get())
-        if not found:
-            tk.Label(self.results,text='No journey found between these stops. Try another pair of stops.',bg=P['bg'],fg=P['muted']).pack(anchor='w'); return
-        for i,j in enumerate(found):
-            c=self.panel(self.results,'OPTION {} · {} TRANSFER(S)'.format(i+1,j['transfers'])); c.pack(fill='x',pady=5)
-            row=tk.Frame(c,bg='white'); row.pack(fill='x',padx=15,pady=11)
-            left=tk.Frame(row,bg='white'); left.pack(side='left',fill='x',expand=True)
-            for leg in j['legs']:
-                tk.Label(left,text='{}: {} → {}'.format(leg['route'],leg['from'],leg['to']),bg='white',fg=P['ink'],font=(FONT,10,'bold')).pack(anchor='w')
-                tk.Label(left,text='Via: {} · {} passenger level (simulated)'.format(' → '.join(leg['stops']),leg['capacity']),bg='white',fg=P['muted'],font=(FONT,8)).pack(anchor='w',pady=(1,5))
-            tk.Label(row,text='{} min incl. waits\n{:.2f} ETB estimate'.format(j['minutes'],j['fare']),bg='white',fg=P['teal'],font=(FONT,10,'bold'),justify='right').pack(side='right')
+        if not hasattr(self, "results") or not self.results.winfo_exists():
+            return
+        origin, destination = self.start.get(), self.end.get()
+        for widget in self.results.winfo_children():
+            widget.destroy()
+        tk.Label(self.results, text="Finding the best journeys…",
+                 bg=P["bg"], fg=P["muted"], font=(FONT, 10, "bold")).pack(anchor="w", pady=12)
+
+        def worker():
+            try:
+                journeys = self.journeys.search(origin, destination)
+                error = None
+            except Exception as exc:
+                journeys, error = [], str(exc)
+
+            def display():
+                if not self.active or self.page != "Plan a trip":
+                    return
+                if not hasattr(self, "results") or not self.results.winfo_exists():
+                    return
+                if self.start.get() != origin or self.end.get() != destination:
+                    return
+                for widget in self.results.winfo_children():
+                    widget.destroy()
+                if error:
+                    tk.Label(self.results, text="Journey search failed: " + error,
+                             bg=P["bg"], fg="#B54747").pack(anchor="w")
+                    return
+                if not journeys:
+                    tk.Label(self.results, text="No journey found between these stops. Try another pair.",
+                             bg=P["bg"], fg=P["muted"]).pack(anchor="w")
+                    return
+                tk.Label(self.results, text="Showing up to 20 of the best available options.",
+                         bg=P["bg"], fg=P["muted"], font=(FONT, 9)).pack(anchor="w", pady=(0, 5))
+                for index, journey in enumerate(journeys):
+                    card = self.panel(self.results, "OPTION {} · {} TRANSFER(S)".format(
+                        index + 1, journey["transfers"]))
+                    card.pack(fill="x", pady=5)
+                    row = tk.Frame(card, bg="white")
+                    row.pack(fill="x", padx=15, pady=11)
+                    left = tk.Frame(row, bg="white")
+                    left.pack(side="left", fill="x", expand=True)
+                    for leg in journey["legs"]:
+                        tk.Label(left, text="{}: {} → {}".format(
+                            leg["route"], leg["from"], leg["to"]), bg="white",
+                            fg=P["ink"], font=(FONT, 10, "bold")).pack(anchor="w")
+                        tk.Label(left, text="Via: {} · {} passenger level (simulated)".format(
+                            " → ".join(leg["stops"]), leg["capacity"]), bg="white",
+                            fg=P["muted"], font=(FONT, 8)).pack(anchor="w", pady=(1, 5))
+                    tk.Label(row, text="{} min incl. waits | {:.2f} ETB estimate".format(
+                        journey["minutes"], journey["fare"]), bg="white", fg=P["teal"],
+                        font=(FONT, 10, "bold"), justify="right").pack(side="right")
+            try:
+                self.root.after(0, display)
+            except tk.TclError:
+                pass
+
+        threading.Thread(target=worker, daemon=True).start()
+
     def tree(self,parent,cols,heads):
         frame=tk.Frame(parent,bg="white",highlightthickness=1,highlightbackground=P["line"])
         frame.grid_rowconfigure(0,weight=1);frame.grid_columnconfigure(0,weight=1)
