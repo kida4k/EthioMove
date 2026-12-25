@@ -4,62 +4,91 @@ import heapq
 from itertools import count
 
 class JourneyEngine:
-    """Finds direct and one/two-transfer journeys from the local route database."""
+    """Bounded best-first journey search without building a quadratic network graph."""
+    RESULT_LIMIT = 20
+    STATE_LIMIT = 12000
+
     def __init__(self, db):
         self.db = db
 
     def search(self, origin, destination, max_transfers=2):
         if not origin or not destination or origin == destination:
             return []
-        graph = defaultdict(list)
-        for route in self.db.get_routes():
-            stops = route["stops"]
-            for i, start in enumerate(stops):
-                for j in range(i + 1, len(stops)):
-                    end = stops[j]
-                    span = j - i
-                    total = max(1, len(stops) - 1)
-                    graph[start].append({
-                        "to": end, "route": route,
-                        "minutes": max(1, round(route["minutes"] * span / total)),
-                        "fare": round(route["fare"] * span / total, 2),
-                        "distance_km": round(float(route.get("distance_km", 0) or 0) * span / total, 2),
-                        "wait": route["wait"] if i == 0 else 3,
-                        "capacity": route["capacity"],
-                        "stops": stops[i:j + 1],
-                    })
+
+        # Do not decode map geometry for a journey search. Index each route by
+        # the stops it serves, then expand only from the stop currently searched.
+        try:
+            routes = self.db.get_routes(include_shapes=False)
+        except TypeError:
+            routes = self.db.get_routes()
+        routes_by_stop = defaultdict(list)
+        for route in routes:
+            stops = route.get("stops") or []
+            for index, stop in enumerate(stops[:-1]):
+                routes_by_stop[stop].append((route, index))
+
         serial = count()
-        queue = [(0, 0.0, 0.0, next(serial), origin, [], [origin], set())]
-        found = []
-        while queue:
-            minutes, fare, wait, _, stop, legs, visited, used = heapq.heappop(queue)
+        # Priority is elapsed time including waiting; fare and transfers break ties.
+        queue = [(0, 0.0, 0, next(serial), origin, [], (origin,), frozenset())]
+        found = {}
+        expanded = 0
+        max_legs = max(1, int(max_transfers) + 1)
+
+        while queue and expanded < self.STATE_LIMIT:
+            elapsed, fare_total, transfer_count, _, stop, legs, visited, used_routes = heapq.heappop(queue)
+            expanded += 1
+
             if stop == destination and legs:
-                found.append({"minutes": minutes, "fare": fare, "wait": wait,
-                              "legs": legs, "transfers": max(0, len(legs)-1),
-                              "stops": visited})
-                if len(found) >= 500:
-                    break
+                key = tuple((leg["route"], leg["from"], leg["to"]) for leg in legs)
+                found[key] = {
+                    "minutes": elapsed, "fare": fare_total,
+                    "wait": sum(leg["wait"] for leg in legs),
+                    "legs": legs, "transfers": max(0, len(legs) - 1),
+                    "stops": list(visited),
+                }
+                if len(found) >= self.RESULT_LIMIT:
+                    best = sorted(found.values(), key=lambda x: (x["minutes"], x["fare"], x["transfers"]))
+                    cutoff = best[self.RESULT_LIMIT - 1]["minutes"]
+                    if not queue or queue[0][0] > cutoff:
+                        break
                 continue
-            if len(legs) > max_transfers:
+
+            if len(legs) >= max_legs:
                 continue
-            for edge in graph.get(stop, []):
-                nxt = edge["to"]
-                rid = edge["route"]["id"]
-                if nxt in visited or rid in used:
+
+            for route, start_index in routes_by_stop.get(stop, ()):
+                route_id = route.get("id")
+                if route_id in used_routes:
                     continue
-                leg = {"route": edge["route"]["name"], "from": stop, "to": nxt,
-                       "minutes": edge["minutes"], "fare": edge["fare"],
-                       "distance_km": edge["distance_km"],
-                       "wait": edge["wait"], "capacity": edge["capacity"],
-                       "stops": edge["stops"]}
-                heapq.heappush(queue, (minutes + edge["minutes"] + edge["wait"],
-                    fare + edge["fare"], wait + edge["wait"], next(serial), nxt, legs + [leg],
-                    visited + [nxt], used | {rid}))
-        unique = {}
-        for item in found:
-            key = tuple((x["route"], x["from"], x["to"]) for x in item["legs"])
-            unique[key] = item
-        return sorted(unique.values(), key=lambda x: (x["minutes"], x["fare"], x["transfers"]))
+                stops = route.get("stops") or []
+                total_segments = max(1, len(stops) - 1)
+                for end_index in range(start_index + 1, len(stops)):
+                    next_stop = stops[end_index]
+                    if next_stop in visited:
+                        continue
+                    span = end_index - start_index
+                    fraction = span / total_segments
+                    leg_wait = float(route.get("wait", 0) if start_index == 0 else 3)
+                    leg_minutes = max(1, round(float(route.get("minutes", 1)) * fraction))
+                    leg_fare = round(float(route.get("fare", 0)) * fraction, 2)
+                    leg = {
+                        "route": route.get("name", ""),
+                        "from": stop, "to": next_stop,
+                        "minutes": leg_minutes, "fare": leg_fare,
+                        "distance_km": round(float(route.get("distance_km", 0) or 0) * fraction, 2),
+                        "wait": leg_wait, "capacity": route.get("capacity", "Unknown"),
+                        "stops": stops[start_index:end_index + 1],
+                    }
+                    new_elapsed = elapsed + leg_minutes + leg_wait
+                    heapq.heappush(queue, (
+                        new_elapsed, fare_total + leg_fare, len(legs),
+                        next(serial), next_stop, legs + [leg],
+                        visited + tuple(stops[start_index + 1:end_index + 1]),
+                        used_routes | {route_id},
+                    ))
+
+        ordered = sorted(found.values(), key=lambda x: (x["minutes"], x["fare"], x["transfers"]))
+        return ordered[:self.RESULT_LIMIT]
 
 class CapacityDemo:
     """Clearly simulated passenger occupancy; not sensor-derived."""
