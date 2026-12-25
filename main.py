@@ -3,6 +3,7 @@ import tkinter as tk
 import sys
 import traceback
 import threading
+import queue
 import customtkinter as ctk
 from tkinter import ttk, messagebox, simpledialog
 from database import TransportDB
@@ -322,12 +323,21 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
         tk.Label(self.results, text="Finding the best journeys…",
                  bg=P["bg"], fg=P["muted"], font=(FONT, 10, "bold")).pack(anchor="w", pady=12)
 
+        result_queue = queue.Queue(maxsize=1)
+
         def worker():
             try:
-                journeys = self.journeys.search(origin, destination)
-                error = None
+                result_queue.put((self.journeys.search(origin, destination), None))
             except Exception as exc:
-                journeys, error = [], str(exc)
+                result_queue.put(([], str(exc)))
+
+        def poll_result():
+            try:
+                journeys, error = result_queue.get_nowait()
+            except queue.Empty:
+                if self.active and self.root.winfo_exists():
+                    self.root.after(80, poll_result)
+                return
 
             def display():
                 if not self.active or self.page != "Plan a trip":
@@ -366,12 +376,10 @@ class EthioMoveApp(FeaturePages, AdvancedFeaturePages):
                     tk.Label(row, text="{} min incl. waits | {:.2f} ETB estimate".format(
                         journey["minutes"], journey["fare"]), bg="white", fg=P["teal"],
                         font=(FONT, 10, "bold"), justify="right").pack(side="right")
-            try:
-                self.root.after(0, display)
-            except tk.TclError:
-                pass
+            display()
 
         threading.Thread(target=worker, daemon=True).start()
+        self.root.after(80, poll_result)
 
     def tree(self,parent,cols,heads):
         frame=tk.Frame(parent,bg="white",highlightthickness=1,highlightbackground=P["line"])
