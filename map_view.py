@@ -14,8 +14,8 @@ class AddisMapView(tk.Frame):
         super().__init__(parent, bg="#F7FAFD")
         self.database = database
         self.simulator = simulator
-        self.vehicle_markers = []
-        self.vehicle_paths = []
+        self.vehicle_markers = {}
+        self.vehicle_paths = {}
         self.vehicle_labels = []
         self.map_widget = tkintermapview.TkinterMapView(self, corner_radius=8)
         self.map_widget.pack(fill="both", expand=True)
@@ -121,14 +121,34 @@ class AddisMapView(tk.Frame):
 
     def _create_vehicle_markers(self):
         for vehicle in self.simulator.vehicles:
-            path=self._path_for_vehicle(vehicle);self.vehicle_paths.append(path)
+            if vehicle.get("status", "Active") == "Inactive":
+                continue
+            path=self._path_for_vehicle(vehicle)
+            self.vehicle_paths[vehicle.get("name")]=path
             position=self._position_for(path,vehicle.get("position",0))
             marker=self.map_widget.set_marker(position[0],position[1],
                 text=vehicle.get("name","Bus"),marker_color_circle="#FFD43B",
                 marker_color_outside="#1C2733",text_color="#111827")
-            self.vehicle_markers.append(marker)
+            self.vehicle_markers[vehicle.get("name")]=marker
 
     def refresh_positions(self):
-        for marker, vehicle, path in zip(self.vehicle_markers, self.simulator.vehicles, self.vehicle_paths):
-            lat, lon = self._position_for(path, vehicle.get("position", 0))
-            marker.set_position(lat, lon)
+        current={v.get("name"):v for v in self.simulator.vehicles
+                 if v.get("status", "Active") != "Inactive"}
+        for name, marker in list(self.vehicle_markers.items()):
+            if name not in current:
+                try: marker.delete()
+                except Exception: pass
+                self.vehicle_markers.pop(name,None)
+                self.vehicle_paths.pop(name,None)
+        for name, vehicle in current.items():
+            if name not in self.vehicle_markers:
+                path=self._path_for_vehicle(vehicle)
+                self.vehicle_paths[name]=path
+                lat,lon=self._position_for(path,vehicle.get("position",0))
+                self.vehicle_markers[name]=self.map_widget.set_marker(
+                    lat,lon,text=name,marker_color_circle="#FFD43B",
+                    marker_color_outside="#1C2733",text_color="#111827")
+            else:
+                path=self.vehicle_paths.get(name)
+                lat, lon = self._position_for(path, vehicle.get("position", 0))
+                self.vehicle_markers[name].set_position(lat, lon)
