@@ -99,17 +99,22 @@ class EthioMoveApp:
             scrollregion=self.content_canvas.bbox("all")))
         self.content_canvas.bind("<Configure>",lambda event:self.content_canvas.itemconfigure(
             self.area_window,width=event.width))
-        self.content_canvas.bind("<Enter>",lambda event:self.content_canvas.bind_all(
-            "<MouseWheel>",self._scroll_workspace))
-        self.content_canvas.bind("<Leave>",lambda event:self.content_canvas.unbind_all("<MouseWheel>"))
-        self.content_canvas.bind("<Enter>",lambda event:self.content_canvas.bind_all(
-            "<Button-4>",lambda e:self.content_canvas.yview_scroll(-3,"units")))
-        self.content_canvas.bind("<Enter>",lambda event:self.content_canvas.bind_all(
-            "<Button-5>",lambda e:self.content_canvas.yview_scroll(3,"units")))
+        self.content_canvas.bind("<Enter>",self._enable_workspace_scroll)
+        self.content_canvas.bind("<Leave>",self._disable_workspace_scroll)
         ctk.CTkLabel(main,text="EthioMove student prototype  •  Python + CustomTkinter + SQLite",
                      text_color="#8B9AAC",font=ctk.CTkFont(family=FONT,size=9)
                      ).pack(side="bottom",pady=8)
         self._build_floating_chat(main)
+    def _enable_workspace_scroll(self,event=None):
+        self.content_canvas.bind_all("<MouseWheel>",self._scroll_workspace)
+        self.content_canvas.bind_all("<Button-4>",lambda e:self.content_canvas.yview_scroll(-3,"units"))
+        self.content_canvas.bind_all("<Button-5>",lambda e:self.content_canvas.yview_scroll(3,"units"))
+
+    def _disable_workspace_scroll(self,event=None):
+        self.content_canvas.unbind_all("<MouseWheel>")
+        self.content_canvas.unbind_all("<Button-4>")
+        self.content_canvas.unbind_all("<Button-5>")
+
     def _scroll_workspace(self,event):
         delta=getattr(event,"delta",0)
         if delta:
@@ -295,7 +300,7 @@ class EthioMoveApp:
             row=tk.Frame(c,bg='white'); row.pack(fill='x',padx=15,pady=11)
             left=tk.Frame(row,bg='white'); left.pack(side='left',fill='x',expand=True)
             for leg in j['legs']:
-                tk.Label(left,text='{}: {} → {}'.format(leg['route'],leg['from'],leg['to']),bg='white',fg=P['ink'],font=(FONT,10,'bold')).pack(anchor='w')
+                tk.Label(left,text='{}: {} → {} · {} km'.format(leg['route'],leg['from'],leg['to'],leg.get('distance_km',0)),bg='white',fg=P['ink'],font=(FONT,10,'bold')).pack(anchor='w')
                 tk.Label(left,text='Via: {} · {} passenger level (simulated)'.format(' → '.join(leg['stops']),leg['capacity']),bg='white',fg=P['muted'],font=(FONT,8)).pack(anchor='w',pady=(1,5))
             tk.Label(row,text='{} min incl. waits\n{:.2f} ETB estimate'.format(j['minutes'],j['fare']),bg='white',fg=P['teal'],font=(FONT,10,'bold'),justify='right').pack(side='right')
     def tree(self,parent,cols,heads):
@@ -319,7 +324,7 @@ class EthioMoveApp:
             grid.grid_columnconfigure(i,weight=1)
         tk.Label(self.area,text='Occupancy changes in the simulation. It is not measured passenger data.',bg=P['bg'],fg=P['amber'],font=(FONT,9,'bold')).pack(anchor='w',pady=12)
     def fares_page(self):
-        self.heading("Fare guide","Fare information can vary by operator and route.")
+        self.heading("Fare guide","Displayed fare amounts are for this project and may differ from operator prices.")
         for r in self.db.get_routes():
             c=self.panel(self.area);c.pack(fill="x",pady=5);tk.Label(c,text=r["name"],bg="white",fg=P["ink"],font=(FONT,10,"bold")).pack(side="left",padx=15,pady=14);tk.Label(c,text=f'{r["fare"]:.2f} ETB',bg="white",fg=P["teal"],font=(FONT,10,"bold")).pack(side="right",padx=15)
     def assistant_page(self):
@@ -352,7 +357,7 @@ class EthioMoveApp:
             ("BUS ROUTES", data["route_count"], P["blue"]),
             ("NETWORK STOPS", data["stop_count"], P["teal"]),
             ("BUSES", data["vehicle_count"], "#8065C7"),
-            ("AVERAGE ESTIMATED FARE", f'{data["average_fare"]:.2f} ETB', P["amber"]),
+            ("AVERAGE FARE", f'{data["average_fare"]:.2f} ETB', P["amber"]),
         ]
         for i, (label, value, color) in enumerate(metrics):
             card = tk.Frame(cards, bg="white", highlightthickness=1,
