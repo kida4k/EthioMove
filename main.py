@@ -300,7 +300,7 @@ class EthioMoveApp:
             row=tk.Frame(c,bg='white'); row.pack(fill='x',padx=15,pady=11)
             left=tk.Frame(row,bg='white'); left.pack(side='left',fill='x',expand=True)
             for leg in j['legs']:
-                tk.Label(left,text='{}: {} → {} · {} km'.format(leg['route'],leg['from'],leg['to'],leg.get('distance_km',0)),bg='white',fg=P['ink'],font=(FONT,10,'bold')).pack(anchor='w')
+                tk.Label(left,text='{}: {} → {}'.format(leg['route'],leg['from'],leg['to']),bg='white',fg=P['ink'],font=(FONT,10,'bold')).pack(anchor='w')
                 tk.Label(left,text='Via: {} · {} passenger level (simulated)'.format(' → '.join(leg['stops']),leg['capacity']),bg='white',fg=P['muted'],font=(FONT,8)).pack(anchor='w',pady=(1,5))
             tk.Label(row,text='{} min incl. waits\n{:.2f} ETB estimate'.format(j['minutes'],j['fare']),bg='white',fg=P['teal'],font=(FONT,10,'bold'),justify='right').pack(side='right')
     def tree(self,parent,cols,heads):
@@ -319,6 +319,10 @@ class EthioMoveApp:
             c=self.panel(grid); c.grid(row=0,column=i,sticky='nsew',padx=(0,10))
             tk.Label(c,text='● SIMULATED VEHICLE',bg='white',fg=P['teal'],font=(FONT,8,'bold')).pack(anchor='w',padx=15,pady=(14,8))
             tk.Label(c,text=v['name'],bg='white',fg=P['ink'],font=(FONT,16,'bold')).pack(anchor='w',padx=15)
+            route_record=next((r for r in self.db.get_routes() if r['name']==v.get('route')),None)
+            if route_record:
+                tk.Label(c,text='Route: {}'.format(route_record['name']),bg='white',fg=P['muted'],font=(FONT,9)).pack(anchor='w',padx=15,pady=(3,0))
+                tk.Label(c,text='Route distance: {:.2f} km'.format(route_record.get('distance_km',0)),bg='white',fg=P['teal'],font=(FONT,10,'bold')).pack(anchor='w',padx=15,pady=(2,0))
             tk.Label(c,text='Route progress: {:.0%}'.format(v['position']),bg='white',fg=P['blue'],font=(FONT,10,'bold')).pack(anchor='w',padx=15,pady=5)
             tk.Label(c,text='Estimated occupancy: {}% · {}'.format(v['occupancy'],v['capacity_level']),bg='white',fg=P['ink'],font=(FONT,9,'bold')).pack(anchor='w',padx=15,pady=(2,14))
             grid.grid_columnconfigure(i,weight=1)
