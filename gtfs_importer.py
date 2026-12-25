@@ -162,7 +162,8 @@ def import_bus_feed(db):
     packaged = _read_package()
     records, stop_details = packaged if packaged else _import_text_feed()
     db.replace_gtfs_network(records, stop_details=stop_details)
+    vehicle_count = db.sync_simulated_bus_fleet()
     return {"routes": len(records), "stops": len({s for r in records for s in r["stops"]}),
-            "vehicles": len(records)*2, "fare_basis": FARE_BASIS,
+            "vehicles": vehicle_count, "fare_basis": FARE_BASIS,
             "source": "Packaged GTFS 2026" if packaged else "Local GTFS 2026",
             "attribution": ATTRIBUTION + ". " + FARE_BASIS}
