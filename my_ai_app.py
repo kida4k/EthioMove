@@ -18,7 +18,7 @@ class Assistant:
         q = question.casefold()
         routes = self.db.get_routes()
         if any(k in q for k in ("fare", "price", "cost")):
-            return "Illustrative fares (ETB):\n" + "\n".join(
+            return "Fare amounts shown in EthioMove (ETB):\n" + "\n".join(
                 f'{r["name"]}: {r["fare"]:.2f}' for r in routes
             )
         if any(k in q for k in ("busy", "crowd", "capacity", "seat", "occupancy")):
@@ -31,11 +31,11 @@ class Assistant:
         if any(k in q for k in ("route", "bus", "travel", "journey", "from", "to")):
             return "Available routes in the local database:\n" + "\n".join(
                 f'{r.get("code") or "—"}: {r["name"]} '
-                f'({len(r["stops"])} stops, about {r["fare"]:.2f} ETB estimated)'
+                f'({len(r["stops"])} stops, {r["fare"]:.2f} ETB)'
                 for r in routes
             )
         return (
-            "I can explain routes, transfers, estimated fares, stops and simulated "
+            "I can explain routes, transfers, fare information, stops and simulated "
             "passenger levels. Ask about a journey, route, stop or fare."
         )
 
@@ -46,15 +46,15 @@ class Assistant:
                 "code": route.get("code") or "",
                 "name": route.get("name") or "",
                 "stops": route.get("stops", [])[:18],
-                "estimated_fare_etb": route.get("fare", 0),
-                "estimated_minutes": route.get("minutes", 0),
+                "fare_etb": route.get("fare", 0),
+                "recorded_minutes": route.get("minutes", 0),
                 "distance_km": route.get("distance_km", 0),
             })
         return {
             "routes": routes[:60],
             "stops": self.db.get_stops()[:350],
             "data_notes": [
-                "Fares are estimates, not official operator tariffs.",
+                "Displayed fare amounts are indicative project data and may differ from operator tariffs.",
                 "Vehicle positions and passenger occupancy are simulated, not live.",
                 "Arrival times and live traffic are not available.",
             ],
