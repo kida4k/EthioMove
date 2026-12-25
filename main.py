@@ -85,11 +85,95 @@ class EthioMoveApp:
         ctk.CTkLabel(notice,text="GTFS route data  ·  Bus movement and occupancy are simulated, not live.",
                      text_color="#805712",font=ctk.CTkFont(family=FONT,size=10,weight="bold")
                      ).pack(anchor="w",padx=24,pady=7)
-        self.area=tk.Frame(main,bg=P["bg"])
-        self.area.pack(fill="both",expand=True,padx=28,pady=24)
+        # Scrollable workspace: long route, fleet, fare and admin pages remain accessible.
+        workspace=tk.Frame(main,bg=P["bg"])
+        workspace.pack(fill="both",expand=True)
+        self.content_canvas=tk.Canvas(workspace,bg=P["bg"],highlightthickness=0)
+        self.content_scrollbar=ttk.Scrollbar(workspace,orient="vertical",command=self.content_canvas.yview)
+        self.content_canvas.configure(yscrollcommand=self.content_scrollbar.set)
+        self.content_scrollbar.pack(side="right",fill="y")
+        self.content_canvas.pack(side="left",fill="both",expand=True)
+        self.area=tk.Frame(self.content_canvas,bg=P["bg"])
+        self.area_window=self.content_canvas.create_window((0,0),window=self.area,anchor="nw")
+        self.area.bind("<Configure>",lambda event:self.content_canvas.configure(
+            scrollregion=self.content_canvas.bbox("all")))
+        self.content_canvas.bind("<Configure>",lambda event:self.content_canvas.itemconfigure(
+            self.area_window,width=event.width))
+        self.content_canvas.bind("<Enter>",lambda event:self.content_canvas.bind_all(
+            "<MouseWheel>",self._scroll_workspace))
+        self.content_canvas.bind("<Leave>",lambda event:self.content_canvas.unbind_all("<MouseWheel>"))
+        self.content_canvas.bind("<Enter>",lambda event:self.content_canvas.bind_all(
+            "<Button-4>",lambda e:self.content_canvas.yview_scroll(-3,"units")))
+        self.content_canvas.bind("<Enter>",lambda event:self.content_canvas.bind_all(
+            "<Button-5>",lambda e:self.content_canvas.yview_scroll(3,"units")))
         ctk.CTkLabel(main,text="EthioMove student prototype  •  Python + CustomTkinter + SQLite",
                      text_color="#8B9AAC",font=ctk.CTkFont(family=FONT,size=9)
                      ).pack(side="bottom",pady=8)
+        self._build_floating_chat(main)
+    def _scroll_workspace(self,event):
+        delta=getattr(event,"delta",0)
+        if delta:
+            self.content_canvas.yview_scroll(int(-delta/120),"units")
+
+    def _build_floating_chat(self,parent):
+        self.floating_chat=ctk.CTkFrame(parent,fg_color="white",corner_radius=16,
+                                        border_width=1,border_color=P["line"],width=360,height=430)
+        self.floating_chat_open=False
+        self.floating_chat.pack_propagate(False)
+        self.floating_chat_button=ctk.CTkButton(
+            parent,text="🤖",width=58,height=58,corner_radius=29,
+            fg_color=P["blue"],hover_color=P["nav2"],font=ctk.CTkFont(size=24),
+            command=self._toggle_floating_chat)
+        self.floating_chat_button.place(relx=1.0,rely=1.0,anchor="se",x=-24,y=-42)
+        header=ctk.CTkFrame(self.floating_chat,fg_color=P["nav"],corner_radius=12)
+        header.pack(fill="x",padx=8,pady=8)
+        ctk.CTkLabel(header,text="🤖 EthioMove Assistant",text_color="white",
+                     font=ctk.CTkFont(family=FONT,size=13,weight="bold")
+                     ).pack(side="left",padx=12,pady=12)
+        ctk.CTkButton(header,text="×",width=30,height=28,fg_color="transparent",
+                      hover_color=P["nav2"],command=self._toggle_floating_chat
+                      ).pack(side="right",padx=8)
+        self.float_chat_text=tk.Text(self.floating_chat,wrap="word",state="disabled",
+            font=(FONT,9),bg="#FAFCFE",bd=0,padx=10,pady=10)
+        self.float_chat_text.pack(fill="both",expand=True,padx=10,pady=(0,8))
+        entry_row=ctk.CTkFrame(self.floating_chat,fg_color="white")
+        entry_row.pack(fill="x",padx=10,pady=(0,10))
+        self.float_chat_entry=ctk.CTkEntry(entry_row,placeholder_text="Ask about routes or trips...")
+        self.float_chat_entry.pack(side="left",fill="x",expand=True,padx=(0,6))
+        self.float_chat_entry.bind("<Return>",lambda event:self._floating_chat_reply())
+        ctk.CTkButton(entry_row,text="Send",width=60,command=self._floating_chat_reply
+                      ).pack(side="right")
+        self._floating_chat_add("EthioMove","Hi! I can explain the app and help with Addis Ababa bus routes.")
+
+    def _toggle_floating_chat(self):
+        if self.floating_chat_open:
+            self.floating_chat.place_forget()
+            self.floating_chat_open=False
+        else:
+            self.floating_chat.place(relx=1.0,rely=1.0,anchor="se",x=-24,y=-112)
+            self.floating_chat.lift()
+            self.floating_chat_button.lift()
+            self.floating_chat_open=True
+            self.float_chat_entry.focus_set()
+
+    def _floating_chat_add(self,who,message):
+        self.float_chat_text.configure(state="normal")
+        self.float_chat_text.insert("end",who+"\n"+message+"\n\n")
+        self.float_chat_text.configure(state="disabled")
+        self.float_chat_text.see("end")
+
+    def _floating_chat_reply(self):
+        question=self.float_chat_entry.get().strip()
+        if not question:return
+        self.float_chat_entry.delete(0,"end")
+        self._floating_chat_add("YOU",question)
+        answer=self.assistant.answer_api(question)
+        if not answer:
+            answer=self.assistant.answer_offline(question)
+            reason=getattr(self.assistant,"last_error",None)
+            if reason: answer += "\\n\\nAI service unavailable: "+reason
+        self._floating_chat_add("ETHIOMOVE",answer)
+
     def clear(self):
         for w in self.area.winfo_children():w.destroy()
     def heading(self,title,sub):
@@ -235,9 +319,9 @@ class EthioMoveApp:
             grid.grid_columnconfigure(i,weight=1)
         tk.Label(self.area,text='Occupancy changes in the simulation. It is not measured passenger data.',bg=P['bg'],fg=P['amber'],font=(FONT,9,'bold')).pack(anchor='w',pady=12)
     def fares_page(self):
-        self.heading("Fare guide","Fare estimates are not official operator prices.")
+        self.heading("Fare guide","Fare information can vary by operator and route.")
         for r in self.db.get_routes():
-            c=self.panel(self.area);c.pack(fill="x",pady=5);tk.Label(c,text=r["name"],bg="white",fg=P["ink"],font=(FONT,10,"bold")).pack(side="left",padx=15,pady=14);tk.Label(c,text=f'{r["fare"]:.2f} ETB · ESTIMATE',bg="white",fg=P["teal"],font=(FONT,10,"bold")).pack(side="right",padx=15)
+            c=self.panel(self.area);c.pack(fill="x",pady=5);tk.Label(c,text=r["name"],bg="white",fg=P["ink"],font=(FONT,10,"bold")).pack(side="left",padx=15,pady=14);tk.Label(c,text=f'{r["fare"]:.2f} ETB',bg="white",fg=P["teal"],font=(FONT,10,"bold")).pack(side="right",padx=15)
     def assistant_page(self):
         self.heading("Journey assistant","Groq AI is optional. Set GROQ_API_KEY to enable it; the offline assistant works without a key.")
         p=self.panel(self.area,"Chat with EthioMove");p.pack(fill="both",expand=True)
